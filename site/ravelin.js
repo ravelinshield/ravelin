@@ -534,18 +534,19 @@
   const hist = [];
   let chainVis = false, chainBusy = false, lastN = 0;
   let chainSeeded = false;
-  async function chainSeed() {
+  // the 39 blocks before the first one shown; they fill the bars while the newest figures are already on screen
+  async function chainSeed(n) {
     chainSeeded = true;
-    const n = parseInt(await rpc("eth_blockNumber"), 16);
+    const old = [];
     for (let k = n - 39; k < n; k += 8) {
       const bs = await Promise.all(Array.from({ length: Math.min(8, n - k) }, (_, i) => rpc("eth_getBlockByNumber", ["0x" + (k + i).toString(16), false]).catch(() => null)));
-      for (const b of bs) if (b) hist.push({ n: parseInt(b.number, 16), t: parseInt(b.timestamp, 16), tx: b.transactions.length });
+      for (const b of bs) if (b) old.push({ n: parseInt(b.number, 16), t: parseInt(b.timestamp, 16), tx: b.transactions.length });
     }
+    hist.unshift(...old); while (hist.length > 40) hist.shift();
   }
   async function chainTick() {
     if (chainBusy) return; chainBusy = true;
     try {
-      if (!chainSeeded) await chainSeed();
       const b = await rpc("eth_getBlockByNumber", ["latest", false]);
       const n = parseInt(b.number, 16);
       if (n !== lastN) {
@@ -566,6 +567,7 @@
         $("#chBars").innerHTML = hist.map((h) => `<i style="height:${Math.max(3, (h.tx / mx) * 100)}%"></i>`).join("");
         $("#chFt").textContent = "last " + hist.length + " blocks";
       }
+      if (!chainSeeded) chainSeed(n).catch(() => {});
     } catch (e) {
       $("#chSt").textContent = "RPC unreachable · retrying";
     }
