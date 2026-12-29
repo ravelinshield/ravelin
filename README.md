@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://ravelin.cloud"><img src="https://img.shields.io/badge/site-ravelin.cloud-7132F5?style=flat-square" alt="site"></a>
   <a href="https://ravelin.cloud/docs.html"><img src="https://img.shields.io/badge/docs-read-9E70FF?style=flat-square" alt="docs"></a>
+  <a href="https://x.com/useravelin"><img src="https://img.shields.io/badge/X-@useravelin-000000?style=flat-square&logo=x" alt="X"></a>
   <img src="https://img.shields.io/badge/status-beta-C9B3FF?style=flat-square" alt="beta">
   <img src="https://img.shields.io/badge/chain-Ink%2057073-160F1F?style=flat-square" alt="Ink">
   <img src="https://img.shields.io/badge/dependencies-0-160F1F?style=flat-square" alt="zero dependencies">
@@ -14,7 +15,7 @@
 A pre-sign firewall between an AI agent and Ink (chain 57073). Every send the agent makes is
 replayed on a fork of the live chain first, then **allowed**, **held for you**, or **blocked**, with the reason in plain words.
 
-- **Live:** https://ravelin.cloud · **App:** https://ravelin.cloud/app · **Docs:** https://ravelin.cloud/docs.html
+- **Live:** https://ravelin.cloud · **App:** https://ravelin.cloud/app · **Docs:** https://ravelin.cloud/docs.html · **X:** https://x.com/useravelin
 - **Status:** beta, free while in beta. Site, approval scan and firewall v1 are running: fork simulation (`eth_simulateV1`),
   verdicts, owner rules, held sends (24 h), activity log, MCP server, RPC proxy and REST API, and the app
   (sign in with a wallet signature, agent keys, rules, held queue).
