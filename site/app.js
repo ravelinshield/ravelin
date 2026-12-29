@@ -5,7 +5,7 @@
   const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "new contract");
   const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; };
   const VC = { allow: "v-allow", review: "v-review", block: "v-block" };
-  const ST = { sent: ["sent", "v-allow"], released: ["released", "v-allow"], checked: ["checked", ""], held: ["held", "v-review"], blocked: ["blocked", "v-block"], rejected: ["rejected", "v-block"], failed: ["failed", "v-block"] };
+  const ST = { sent: ["sent", "v-allow"], released: ["released", "v-allow"], checked: ["checked", ""], held: ["held", "v-review"], blocked: ["blocked", "v-block"], rejected: ["rejected", "v-block"], expired: ["expired", ""], failed: ["failed", "v-block"] };
   const EXP = "https://explorer.inkonchain.com/tx/";
 
   async function api(path, opt = {}) {

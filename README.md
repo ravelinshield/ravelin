@@ -26,7 +26,7 @@ replayed on a fork of the live chain first, then **allowed**, **held for you**, 
 
 | Finding | Verdict |
 |---|---|
-| Approval to a plain wallet (the usual drainer pattern) | block |
+| Approval to a plain wallet (the usual drainer pattern), also through Permit2 | block |
 | Unlimited (`MAX`) approval | block (default rule; can be relaxed to a hold) |
 | Send that reverts on the fork | block, before gas is spent |
 | Send that would break your daily ETH cap | block |
@@ -38,6 +38,8 @@ replayed on a fork of the live chain first, then **allowed**, **held for you**, 
 | Token transfer (ERC-20, ERC-721, ERC-1155) to a plain wallet not on your allowlist | held for your tap |
 | Approval covering your whole balance of that token | held for your tap |
 | Spender contract younger than your hold window | held for your tap |
+| More approvals, assets or recipients in one send than it checks one by one | held for your tap |
+| Network fee that could pass 0.01 ETH | held for your tap |
 | Anything the engine could not verify (chain read failed) | held for your tap, never waved through |
 
 Roadmap, not live yet: explorer and community scam flags, source verification, honeypot / sell-tax checks, caps in USD or tokens.

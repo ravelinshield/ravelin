@@ -3,7 +3,7 @@
 import os, re, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
-V = "23"
+V = "27"
 O = "https://ravelin.cloud"
 GH = "https://github.com/ravelinshield/ravelin"
 XURL = "https://x.com/useravelin"
@@ -110,7 +110,7 @@ DOCS = f'''
 <tr><td><b class="v-block">block</b></td><td>Refused. The reasons are returned and logged.</td></tr></table>
 <h3>What triggers what</h3>
 <table><tr><th>Finding</th><th>Verdict</th></tr>
-<tr><td>Approval to a plain wallet (not a contract)</td><td class="v-block">block</td></tr>
+<tr><td>Approval to a plain wallet (not a contract), also when it is given through Permit2</td><td class="v-block">block</td></tr>
 <tr><td>Unlimited or operator-wide approval, with "block unlimited approvals" on and the spender not on your allowlist</td><td class="v-block">block</td></tr>
 <tr><td>The call reverts on the fork</td><td class="v-block">block</td></tr>
 <tr><td>The send would take the last 24 h of outflow past your daily cap</td><td class="v-block">block</td></tr>
@@ -119,17 +119,25 @@ DOCS = f'''
 <tr><td>Target contract younger than your hold window (see the note on contract age below)</td><td class="v-review">review</td></tr>
 <tr><td>Assets leave through a contract and nothing comes back, or they end up in a plain wallet</td><td class="v-review">review</td></tr>
 <tr><td>Target not on your allowlist, with "allowlist only" on</td><td class="v-review">review</td></tr>
-<tr><td>The wallet cannot cover the value</td><td class="v-review">review</td></tr></table>
+<tr><td>Token or NFT sent to a plain wallet that is not on your allowlist</td><td class="v-review">review</td></tr>
+<tr><td>Approval that covers your whole balance of that token, or a spender younger than your hold window</td><td class="v-review">review</td></tr>
+<tr><td>More approvals (20), assets (40) or recipients (8) in one send than Ravelin checks one by one</td><td class="v-review">review</td></tr>
+<tr><td>Network fee that could pass 0.01 ETH, on a signed send</td><td class="v-review">review</td></tr>
+<tr><td>The wallet cannot cover the value</td><td class="v-review">review</td></tr>
+<tr><td>Something could not be read or replayed because the chain node did not answer</td><td class="v-review">review</td></tr></table>
 <p>The risk score (0–99) adds up the weight of each finding. It is a quick signal for your agent; the verdict is what Ravelin acts on.</p>
-<div class="note warn"><b>Outflow counts ETH.</b> Per-send and daily caps measure native ETH leaving the wallet. Token transfers are shown in the balance change and checked for approvals and destinations, but they do not count toward the ETH caps yet.</div>
+<div class="note warn"><b>Outflow counts ETH.</b> Per-send and daily caps measure native ETH leaving the wallet. Token transfers are shown in the balance change and checked for approvals and destinations, but they do not count toward the ETH caps yet, and that includes WETH. Network fees do not count either; an unusually high one is held.</div>
 </section>
 
 <section id="mcp"><h2>MCP</h2>
 <p>Ravelin is a remote MCP server over streamable HTTP. Add it once and your agent gets seven tools.</p>
 <h3>Claude Code</h3>
 {code("shell", f'claude mcp add --transport http ravelin {O}/api/mcp \\\n  --header "Authorization: Bearer rvl_YOUR_KEY"')}
-<h3>Cursor, Claude Desktop and other clients</h3>
+<h3>Cursor and other clients that take a URL</h3>
 {code("json", '{\n  "mcpServers": {\n    "ravelin": {\n      "url": "' + O + '/api/mcp",\n      "headers": { "Authorization": "Bearer rvl_YOUR_KEY" }\n    }\n  }\n}')}
+<h3>Claude Desktop</h3>
+<p>Its config file starts local programs only, so the small bridge <code>mcp-remote</code> passes the calls on (needs Node.js):</p>
+{code("json", '{\n  "mcpServers": {\n    "ravelin": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "' + O + '/api/mcp", "--header", "Authorization:${AUTH_HEADER}"],\n      "env": { "AUTH_HEADER": "Bearer rvl_YOUR_KEY" }\n    }\n  }\n}')}
 <h3>Tools</h3>
 <table><tr><th>Tool</th><th>What it does</th></tr>
 <tr><td><code>simulate_tx</code></td><td>Replay an unsigned transaction and return verdict, risk, balance changes, approvals and reasons. Call it before signing.</td></tr>
@@ -158,7 +166,7 @@ DOCS = f'''
 <h3>POST /api/v1/check</h3>
 <p>Check an unsigned transaction. Nothing is broadcast.</p>
 {code("shell", f'curl -X POST {O}/api/v1/check \\\n  -H "Authorization: Bearer rvl_YOUR_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{{"from":"0xYourAgent","to":"0xRouter","value_eth":"0.01","data":"0x…"}}\'')}
-{code("json", '{\n  "id": "Qy3T7c",\n  "verdict": "review",\n  "risk": 25,\n  "reasons": [{ "level": "review", "text": "1.5 ETH is over your 1 ETH per-send cap." }],\n  "diff": [{ "dir": "out", "symbol": "ETH", "amount": "1.5", "asset": "0xeeee…eeee" }],\n  "approvals": [],\n  "outWei": "1500000000000000000",\n  "simulated": { "block": 143066542, "status": "success", "gasUsed": 21000 }\n}')}
+{code("json", '{\n  "id": "Qy3T7c",\n  "verdict": "review",\n  "risk": 25,\n  "reasons": [{ "level": "review", "text": "1.5 ETH is over your 1 ETH per-send cap." }],\n  "diff": [{ "dir": "out", "symbol": "ETH", "amount": "1.5", "asset": "0xeeee…eeee" }],\n  "approvals": [],\n  "outWei": "1500000000000000000",\n  "simulated": { "block": 65024475, "status": "success", "gasUsed": 21000 }\n}')}
 <p>Use <code>value</code> (wei, as a string) instead of <code>value_eth</code> if you prefer.</p>
 <h3>POST /api/v1/submit</h3>
 <p>Body <code>{{"raw":"0x…"}}</code>, the signed transaction. The response has <code>status</code>: <code>sent</code> (with <code>hash</code>), <code>held</code>, <code>blocked</code>, <code>failed</code> or <code>invalid</code>, plus the full <code>check</code>.</p>
@@ -183,6 +191,8 @@ DOCS = f'''
 <ul>
 <li>A simulation shows what a transaction does against the head block. State can change between the check and inclusion; a price can move or a pool can drain.</li>
 <li>Ravelin reads behaviour, not intent. A malicious contract that behaves well on the fork and badly later will not be caught by one replay.</li>
+<li>Off-chain signatures (Permit, Permit2, order signatures) never pass through Ravelin, so it cannot stop your agent from signing one. An approval made that way is only seen when it is used in a send of your own.</li>
+<li>The approval scan reads approvals recorded on token contracts. Allowances kept inside Permit2 are not listed yet.</li>
 <li>Held sends are kept for 24 hours. A held send uses its nonce, so later sends from the same wallet wait behind it until you release or reject it. After a reject that nonce is still unused: have the agent re-sign a transaction with the same nonce (or a zero-value self-send) to unblock the wallet.</li>
 <li>The service is in beta and free. There is no SLA yet.</li>
 </ul>
@@ -232,8 +242,8 @@ LEARN = f'''
 <p>Revoking means setting the allowance back to zero. It is an ordinary transaction from the wallet that gave the approval:</p>
 <ol>
 <li>Run the <a href="/#scan">approval scan</a> on your address and note the token and spender.</li>
-<li>On the token contract, call <code>approve(spender, 0)</code>. For NFT collections, call <code>setApprovalForAll(operator, false)</code>.</li>
-<li>Do it from the wallet itself, through a block explorer's write tab or a revoke tool you trust. It costs a little gas.</li>
+<li>Press <strong>Revoke</strong> next to it to send the revoke from your own wallet. By hand: on the token contract, call <code>approve(spender, 0)</code>. For NFT collections, call <code>setApprovalForAll(operator, false)</code>.</li>
+<li>It has to come from the wallet that gave the approval, and it costs a little gas.</li>
 </ol>
 <div class="note warn"><b>Watch out for fake revoke sites.</b> A revoke transaction never sends tokens and never asks for a new approval. If a "revoke" page asks for either, close it.</div>
 </section>
@@ -263,7 +273,7 @@ SECURITY = f'''
 <li>TLS everywhere, HSTS and a strict content security policy on the site.</li>
 <li>Rate limits on every public route.</li>
 <li>The firewall engine is small and dependency-free: plain Node.js with no third-party packages, so there is no package supply chain to poison there. The separate owner panel for the token settings uses ethers.js, pinned to an exact version.</li>
-<li>All of it is open source at <a href="{GH}" target="_blank" rel="noopener">github.com/ravelinshield/ravelin</a>.</li>
+<li>The engine and this site are open source at <a href="{GH}" target="_blank" rel="noopener">github.com/ravelinshield/ravelin</a>.</li>
 </ul>
 </section>
 <section id="report"><h2>Reporting a vulnerability</h2>
@@ -289,7 +299,7 @@ TERMS = f'''
 </section>
 <section id="changes"><h2>Changes</h2>
 <p>We may update these terms. The date below shows the latest version. Using the service after a change means you accept it.</p>
-<p class="upd">Last updated: 21 December 2026</p>
+<p class="upd">Last updated: 29 December 2026</p>
 </section>
 '''
 TERMS_TOC = ["#TERMS", "service|The service", "nofin|No custody, no advice", "risk|Risk", "use|Fair use", "changes|Changes"]
@@ -302,7 +312,7 @@ PRIVACY = f'''
 <li><strong>Activity</strong>: the transactions your keys check or send (addresses, amounts, verdicts, reasons), the last 500 per owner.</li>
 <li><strong>Held sends</strong>: the signed bytes, for up to 24 hours.</li>
 <li><strong>Approval scan totals</strong>: for the public counters on the home page, each scanned address is kept only as a salted one-way hash with its number of open and risky approvals, so we can count distinct wallets. The address itself is not stored; scan results are cached in memory for one minute.</li>
-<li><strong>A session cookie</strong> (<code>vgs</code>), only after you sign in. No tracking or advertising cookies.</li>
+<li><strong>A session cookie</strong> (<code>rvs</code>), only after you sign in. No tracking or advertising cookies.</li>
 </ul>
 <p>Transactions are public on the chain anyway; the log exists so you can see what your agent did.</p>
 </section>
@@ -318,7 +328,7 @@ PRIVACY = f'''
 </section>
 <section id="delete"><h2>Deleting your data</h2>
 <p>Revoking every key stops all new activity. To delete your rules and log, open a request on <a href="{GH}/issues" target="_blank" rel="noopener">GitHub</a> and sign a message from the owner wallet to prove it is yours.</p>
-<p class="upd">Last updated: 21 December 2026</p>
+<p class="upd">Last updated: 29 December 2026</p>
 </section>
 '''
 PRIV_TOC = ["#PRIVACY", "what|What we keep", "not|What we don't do", "logs|Server logs", "delete|Deleting data"]

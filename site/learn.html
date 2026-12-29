@@ -20,9 +20,9 @@
 <link rel="icon" href="img/logo-32.png" type="image/png" sizes="32x32" />
 <link rel="apple-touch-icon" href="img/logo-180.png" />
 <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="fonts.css?v=25" />
-<link rel="stylesheet" href="ravelin.css?v=25" />
-<link rel="stylesheet" href="page.css?v=25" />
+<link rel="stylesheet" href="fonts.css?v=27" />
+<link rel="stylesheet" href="ravelin.css?v=27" />
+<link rel="stylesheet" href="page.css?v=27" />
 </head>
 <body>
 <header class="nav stuck" id="nav">
@@ -82,8 +82,8 @@
 <p>Revoking means setting the allowance back to zero. It is an ordinary transaction from the wallet that gave the approval:</p>
 <ol>
 <li>Run the <a href="/#scan">approval scan</a> on your address and note the token and spender.</li>
-<li>On the token contract, call <code>approve(spender, 0)</code>. For NFT collections, call <code>setApprovalForAll(operator, false)</code>.</li>
-<li>Do it from the wallet itself, through a block explorer's write tab or a revoke tool you trust. It costs a little gas.</li>
+<li>Press <strong>Revoke</strong> next to it to send the revoke from your own wallet. By hand: on the token contract, call <code>approve(spender, 0)</code>. For NFT collections, call <code>setApprovalForAll(operator, false)</code>.</li>
+<li>It has to come from the wallet that gave the approval, and it costs a little gas.</li>
 </ol>
 <div class="note warn"><b>Watch out for fake revoke sites.</b> A revoke transaction never sends tokens and never asks for a new approval. If a "revoke" page asks for either, close it.</div>
 </section>
@@ -99,6 +99,6 @@
     <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Kraken or the Ink Foundation</span><span>Simulation lowers risk; it cannot remove it.</span></div>
   </div>
 </footer>
-<script src="page.js?v=25"></script>
+<script src="page.js?v=27"></script>
 </body>
 </html>

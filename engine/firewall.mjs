@@ -20,7 +20,12 @@ const T_APPROVAL = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7
 const T_APPROVAL_ALL = "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31";
 const T_1155_SINGLE = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62";
 const T_1155_BATCH = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
-const WEI = 10n ** 18n, DAY = 86_400_000, MAX_HELD = 100;
+// Permit2 keeps its own allowances and announces them with its own events: Approval (approve) and Permit (a signature)
+const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
+const T_PERMIT2 = new Set(["0xda9fa7c1b00402c17d0161b249b1ab8bbec047c5a52207b9c112deffd817036b", "0xc6a377bfc4eb120024a8ac08eef205be16b817020812c73223e81d1bdb9708ec"]);
+const WEI = 10n ** 18n, DAY = 86_400_000, MAX_HELD = 100, MAX_HELD_CHARS = 600_000; // signed bytes kept per owner, in hex characters
+const MAX_APPROVALS = 20, MAX_ASSETS = 40, MAX_RECIPIENTS = 8; // looked at one by one; a send with more than this is held
+const FEE_HOLD = WEI / 100n; // a signed send whose network fee could pass 0.01 ETH is held (a normal one on Ink costs a tiny fraction of that)
 const lc = (a) => (a || "").toLowerCase();
 const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || "");
 const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
@@ -79,10 +84,10 @@ const bearer = (req) => (req.headers.authorization || "").replace(/^Bearer\s+/i,
 /* ---------------- spend ledger ----------------
    Every ETH outflow that may have left the wallet, pruned by time only. The daily cap reads this, never the
    activity log (which keeps the last 500 entries of any kind and could be flushed out with checks). */
-export function spent24h(u) {
+export function spent24h(u, skip) {
   const since = Date.now() - DAY;
   u.spend = (u.spend || []).filter((x) => x.at > since);
-  let s = 0n; for (const x of u.spend) s += BigInt(x.wei || "0");
+  let s = 0n; for (const x of u.spend) if (!skip?.has(x.id)) s += BigInt(x.wei || "0");
   return s;
 }
 export function reserve(u, id, wei) { if (BigInt(wei || "0") > 0n) { (u.spend ||= []).push({ id, at: Date.now(), wei: String(wei) }); save(); } }
@@ -144,17 +149,23 @@ export async function analyze(tx, u) {
   else if (tx.gasPrice != null) full.gasPrice = hx(tx.gasPrice);
   const feeCap = tx.gas != null ? tx.gas * (tx.maxFeePerGas ?? tx.gasPrice ?? 0n) : 0n;
   // simulate as if the wallet could pay, so the verdict shows what the send would do; a shortfall is its own reason
-  let bal = 0n; try { bal = BigInt(await rpc("eth_getBalance", [from, headHex])); } catch {}
-  if (bal < tx.value) add("review", 15, `The wallet holds ${eth(bal)} ETH; this send needs ${eth(tx.value)} ETH plus gas.`);
+  let bal = null; try { bal = BigInt(await rpc("eth_getBalance", [from, headHex])); } catch {}
+  if (bal == null) add("review", 15, "Could not read the wallet's balance (chain read failed).");
+  else if (bal < tx.value) add("review", 15, `The wallet holds ${eth(bal)} ETH; this send needs ${eth(tx.value)} ETH plus gas.`);
   const need = tx.value + feeCap + WEI;
-  const over = bal < need ? { [from]: { balance: hx(need) } } : undefined;
+  const over = bal == null || bal < need ? { [from]: { balance: hx(need) } } : undefined;
   const simulate = async (c) => (await rpc("eth_simulateV1", [{ blockStateCalls: [{ calls: [c], ...(over ? { stateOverrides: over } : {}) }], traceTransfers: true, validation: false }, headHex]))[0].calls[0];
-  let sim;
+  let sim, simErr;
   for (const c of Object.keys(full).length > Object.keys(call).length ? [full, call] : [call]) {
-    try { sim = await simulate(c); break; } catch (e) { sim = { status: "0x0", error: { message: e.message }, logs: [] }; }
+    try { sim = await simulate(c); break; } catch (e) { simErr = e; }
   }
+  // no answer from the node (timeout, rate limit) says nothing about the transaction: hold it, never call it a revert.
+  // Codes -38000 to -38999 are eth_simulateV1's own verdicts on the call, for example not enough gas to start.
+  const refused = !sim && simErr?.code <= -38000 && simErr.code > -39000, blind = !sim && !refused;
+  if (!sim) sim = { status: "0x0", error: { message: simErr?.message }, logs: [] };
   const ok = sim.status === "0x1";
-  if (!ok) add("block", 60, `Reverts on the fork${sim.error?.message ? ": " + String(sim.error.message).slice(0, 120) : ""}. It would fail on chain and burn gas.`);
+  if (blind) add("review", 40, "The fork replay did not finish (the chain node did not answer), so nothing about this send could be checked. Try again in a minute.");
+  else if (!ok) add("block", 60, `Reverts on the fork${sim.error?.message ? ": " + String(sim.error.message).slice(0, 120) : ""}. It would fail on chain and burn gas.`);
 
   // asset moves for `from`
   const flows = new Map(); // asset -> { in, out, nftIn, nftOut, outTo }
@@ -184,13 +195,16 @@ export async function analyze(tx, u) {
         if (v > 0n) approvals.push({ token: asset, spender: at(2), value: v, all: false, nft });
       } else if (t0 === T_APPROVAL_ALL && tp.length >= 3 && at(1) === from) {
         if (word(data, 0) !== 0n) approvals.push({ token: asset, spender: at(2), value: 0n, all: true, nft: true });
+      } else if (asset === PERMIT2 && T_PERMIT2.has(t0) && tp.length === 4 && at(1) === from) {
+        const v = word(data, 0); if (v > 0n) approvals.push({ token: at(2), spender: at(3), value: v, all: false, nft: false });
       }
     } catch {}
   }
 
   const diff = [], meta = new Map();
-  let outWei = flows.get(ETH)?.out || 0n;
-  for (const [asset, f] of flows) {
+  let outWei = blind ? tx.value : flows.get(ETH)?.out || 0n;
+  if (flows.size > MAX_ASSETS) add("review", 30, `Moves ${flows.size} different assets at once; only the first ${MAX_ASSETS} are listed.`);
+  for (const [asset, f] of [...flows].slice(0, MAX_ASSETS)) {
     const m = asset === ETH ? { symbol: "ETH", decimals: 18 } : await tokenMeta(asset).catch(() => ({ symbol: "?", decimals: 18 }));
     meta.set(asset, m);
     if (f.out) diff.push({ dir: "out", asset, symbol: m.symbol, amount: fmtUnits(f.out, m.decimals) });
@@ -202,7 +216,8 @@ export async function analyze(tx, u) {
 
   // approvals given by this send
   const apOut = [];
-  for (const a of approvals) {
+  if (approvals.length > MAX_APPROVALS) add("review", 30, `Gives ${approvals.length} approvals at once; only the first ${MAX_APPROVALS} were checked.`);
+  for (const a of approvals.slice(0, MAX_APPROVALS)) {
     const sk = await kind(a.spender), m = await tokenMeta(a.token).catch(() => ({ symbol: "?", decimals: 18 }));
     const unlimited = a.all || (!a.nft && a.value >= 1n << 128n);
     apOut.push({ token: a.token, symbol: m.symbol, spender: a.spender, spenderKind: sk === "delegated" ? "wallet" : sk, amount: a.all ? "all items" : unlimited ? "unlimited" : a.nft ? "1 NFT" : fmtUnits(a.value, m.decimals) });
@@ -235,10 +250,10 @@ export async function analyze(tx, u) {
   const recipient = directTransfer ? "0x" + lc(logs[0].topics[t0 === T_TRANSFER ? 2 : 3]).slice(26) : null;
   // every recipient of something leaving the wallet: a plain wallet that is not on the allowlist is held
   const seen = new Set();
-  for (const [asset, f] of flows) for (const s of f.outTo) {
+  out: for (const [asset, f] of flows) for (const s of f.outTo) {
     if (s === ZERO || s === from || seen.has(s) || listed(s)) continue;
     if (asset === ETH && (!viaContract || s === to)) continue; // a plain ETH send is what the ETH caps are for
-    if (seen.size >= 8) break;
+    if (seen.size >= MAX_RECIPIENTS) { add("review", 30, `Assets go to more than ${MAX_RECIPIENTS} different addresses, too many to check one by one.`); break out; }
     seen.add(s);
     const k = s === to ? toKind : await kind(s), sym = meta.get(asset)?.symbol || "?";
     if (isWallet(k)) add("review", 30, asset === ETH ? `ETH goes to a plain wallet (${short(s)}) through a contract call.` : `Sends ${sym} to a plain wallet (${short(s)}) that is not on your allowlist.`);
@@ -252,17 +267,22 @@ export async function analyze(tx, u) {
   }
   if (R.allowlistOnly) for (const c of new Set([to, recipient].filter(Boolean))) if (!listed(c)) add("review", 25, `${short(c)} is not on your allowlist.`);
 
+  // the fee the signer agreed to pay whatever the base fee is: the caps count value, so an absurd tip is caught here
+  const tip = tx.gasPrice ?? (tx.maxPriorityFeePerGas != null && tx.maxFeePerGas != null ? (tx.maxPriorityFeePerGas < tx.maxFeePerGas ? tx.maxPriorityFeePerGas : tx.maxFeePerGas) : 0n);
+  const fee = (tx.gas ?? 0n) * tip;
+  if (fee > FEE_HOLD) add("review", 25, `The network fee alone could reach ${eth(fee)} ETH.`);
+
   // spend limits
   const maxTx = toWei(R.maxPerTxEth || "0"), cap = toWei(R.dailyCapEth || "0");
   if (maxTx > 0n && outWei > maxTx) add("review", 25, `${eth(outWei)} ETH is over your ${R.maxPerTxEth} ETH per-send cap.`);
-  const spent = spent24h(u);
+  const spent = spent24h(u, tx.retryOf);
   if (cap > 0n && outWei > 0n && spent + outWei > cap) add("block", 40, `Daily cap: ${eth(spent)} of ${R.dailyCapEth} ETH already went out in the last 24 h; this adds ${eth(outWei)}.`);
 
   const hasBlock = reasons.some((r) => r.level === "block"), hasReview = reasons.some((r) => r.level === "review");
   const verdict = hasBlock ? "block" : hasReview ? "review" : "allow";
   let risk = Math.min(99, reasons.reduce((s, r) => s + r.pts, 0));
   if (verdict === "allow") risk = Math.min(15, 2 + Number((outWei * 10n) / (maxTx || WEI)));
-  return { verdict, risk, reasons: reasons.map(({ level, text }) => ({ level, text })), diff, approvals: apOut, outWei: outWei.toString(), simulated: { block: head, status: ok ? "success" : "reverted", gasUsed: sim.gasUsed ? parseInt(sim.gasUsed, 16) : null } };
+  return { verdict, risk, reasons: reasons.map(({ level, text }) => ({ level, text })), diff, approvals: apOut, outWei: outWei.toString(), simulated: { block: head, status: ok ? "success" : blind ? "unavailable" : "reverted", gasUsed: sim.gasUsed ? parseInt(sim.gasUsed, 16) : null } };
 }
 
 /* ---------------- activity + held ---------------- */
@@ -273,27 +293,41 @@ function log(u, entry) {
   return e;
 }
 const pub = (a) => { const { raw, ...rest } = a; return rest; };
-function pruneHeld(u) { const n = u.held.length; u.held = u.held.filter((h) => Date.now() - h.at < DAY); if (u.held.length !== n) save(); }
+function pruneHeld(u) {
+  const old = u.held.filter((h) => Date.now() - h.at >= DAY); if (!old.length) return;
+  for (const h of old) { const a = u.activity.find((x) => x.id === h.id); if (a && a.status === "held") a.status = "expired"; }
+  u.held = u.held.filter((h) => !old.includes(h)); save();
+}
 
 // one signed send from any channel → forwarded, held or blocked (one at a time per owner)
 export function submitSigned(ctx, raw, via) { return serial(ctx.owner, () => submitNow(ctx, raw, via)); }
 async function submitNow(ctx, raw, via) {
   let tx; try { tx = decodeSignedTx(raw); } catch (e) { return { status: "invalid", error: e.message }; }
   if (tx.chainId !== BigInt(CHAIN_ID)) return { status: "invalid", error: tx.chainId === null ? `unprotected transaction (no chain id): sign it for Ink (${CHAIN_ID})` : `signed for chain ${tx.chainId}, not Ink (${CHAIN_ID})` };
-  const r = await analyze({ from: tx.from, to: tx.to, value: tx.value, data: tx.data, gas: tx.gas, gasPrice: tx.gasPrice, maxFeePerGas: tx.maxFeePerGas, maxPriorityFeePerGas: tx.maxPriorityFeePerGas }, ctx.u);
+  // the very same signed bytes again (a client retry): one held entry and one line on the spend ledger are enough
+  pruneHeld(ctx.u);
+  const waiting = ctx.u.held.find((h) => h.hash === tx.hash);
+  if (waiting) return { status: "held", id: waiting.id, check: { verdict: "review", risk: waiting.risk, reasons: waiting.reasons, diff: waiting.diff, approvals: [], outWei: waiting.outWei } };
+  const gone = ctx.u.activity.find((a) => a.hash === tx.hash && (a.status === "sent" || a.status === "released"));
+  if (gone) {
+    const b = await broadcast(raw, tx.hash);
+    return b.ok || (await rpc("eth_getTransactionByHash", [tx.hash]).catch(() => null)) ? { status: "sent", hash: tx.hash, id: gone.id, check: { verdict: gone.verdict, risk: gone.risk, reasons: gone.reasons, diff: gone.diff, approvals: gone.approvals, outWei: gone.outWei } } : { status: "failed", error: b.error, id: gone.id };
+  }
+  // an earlier try whose broadcast gave no clear answer is still on the ledger: this send replaces that line
+  const retryOf = new Set(ctx.u.activity.filter((a) => a.hash === tx.hash && a.status === "failed").flatMap((a) => [a.id, "rel-" + a.id]));
+  const r = await analyze({ retryOf, from: tx.from, to: tx.to, value: tx.value, data: tx.data, gas: tx.gas, gasPrice: tx.gasPrice, maxFeePerGas: tx.maxFeePerGas, maxPriorityFeePerGas: tx.maxPriorityFeePerGas }, ctx.u);
   const base = { via, keyId: ctx.key.id, from: tx.from, to: tx.to, valueEth: eth(tx.value), hash: tx.hash, ...r };
   if (r.verdict === "allow") {
     // the outflow is on the ledger before the broadcast and only comes off when the node clearly refused it
-    const id = rid(6); reserve(ctx.u, id, r.outWei);
+    const id = rid(6); for (const x of retryOf) unreserve(ctx.u, x); reserve(ctx.u, id, r.outWei);
     const b = await broadcast(raw, tx.hash);
     if (b.ok) { const e = log(ctx.u, { ...base, id, status: "sent", hash: b.hash }); return { status: "sent", hash: e.hash, check: r, id: e.id }; }
     if (!b.maybeSent) unreserve(ctx.u, id);
     const e = log(ctx.u, { ...base, id, status: "failed", error: b.error }); return { status: "failed", error: b.error, check: r, id: e.id };
   }
   if (r.verdict === "review") {
-    pruneHeld(ctx.u);
-    if (ctx.u.held.length >= MAX_HELD) {
-      const rb = { ...r, verdict: "block", reasons: [...r.reasons, { level: "block", text: `${MAX_HELD} sends are already waiting for the owner; release or reject some first.` }] };
+    if (ctx.u.held.length >= MAX_HELD || ctx.u.held.reduce((n, h) => n + h.raw.length, raw.length) > MAX_HELD_CHARS) {
+      const rb = { ...r, verdict: "block", reasons: [...r.reasons, { level: "block", text: `Too many sends are already waiting for the owner (${ctx.u.held.length}); release or reject some first.` }] };
       const e = log(ctx.u, { ...base, ...rb, status: "blocked" });
       return { status: "blocked", id: e.id, check: rb };
     }
@@ -467,7 +501,7 @@ setInterval(() => {
 }, 60_000).unref();
 const cookies = (req) => Object.fromEntries((req.headers.cookie || "").split(";").map((c) => c.trim().split("=")).filter((x) => x[0]));
 function session(req) {
-  const t = cookies(req).vgs; if (!t) return null;
+  const t = cookies(req).rvs; if (!t) return null;
   const s = db.sessions[sha(t)]; if (!s || s.exp < Date.now()) return null;
   return { owner: s.owner, u: user(s.owner) };
 }
@@ -494,11 +528,11 @@ route("POST", /^\/api\/auth\/verify$/, async (req, res, ip) => {
   const t = rid(24); db.sessions[sha(t)] = { owner: who, exp: Date.now() + 7 * DAY };
   for (const [k, s] of Object.entries(db.sessions)) if (s.exp < Date.now()) delete db.sessions[k];
   user(who); save();
-  send(res, 200, { ok: true, address: who }, { "set-cookie": `vgs=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800${secure(req) ? "; Secure" : ""}` });
+  send(res, 200, { ok: true, address: who }, { "set-cookie": `rvs=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800${secure(req) ? "; Secure" : ""}` });
 });
 route("POST", /^\/api\/auth\/logout$/, async (req, res) => {
-  const t = cookies(req).vgs; if (t) { delete db.sessions[sha(t)]; save(); }
-  send(res, 200, { ok: true }, { "set-cookie": "vgs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" });
+  const t = cookies(req).rvs; if (t) { delete db.sessions[sha(t)]; save(); }
+  send(res, 200, { ok: true }, { "set-cookie": "rvs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" });
 });
 
 // owner API: cookie session + a custom header (blocks cross-site form posts)
@@ -525,12 +559,13 @@ route("DELETE", /^\/api\/app\/keys\/([\w-]+)$/, owned(async (req, res, s, url, m
   s.u.keys = s.u.keys.filter((x) => x !== k); keyIndex.delete(k.hash); save();
   send(res, 200, { ok: true });
 }));
+const amount = (v) => { const t = String(v).trim(); if (t.length > 40) throw new Error("that amount is too long"); toWei(t); return t; };
 route("PUT", /^\/api\/app\/rules$/, owned(async (req, res, s) => {
   const b = await jsonBody(req); if (!b) return send(res, 400, { error: "body must be JSON" });
   const r = { ...s.u.rules };
   try {
-    if (b.maxPerTxEth != null) { toWei(b.maxPerTxEth); r.maxPerTxEth = String(b.maxPerTxEth); }
-    if (b.dailyCapEth != null) { toWei(b.dailyCapEth); r.dailyCapEth = String(b.dailyCapEth); }
+    if (b.maxPerTxEth != null) { r.maxPerTxEth = amount(b.maxPerTxEth); }
+    if (b.dailyCapEth != null) { r.dailyCapEth = amount(b.dailyCapEth); }
     if (b.blockUnlimited != null) r.blockUnlimited = !!b.blockUnlimited;
     if (b.allowlistOnly != null) r.allowlistOnly = !!b.allowlistOnly;
     if (b.holdNewContractsHours != null) { const h = Number(b.holdNewContractsHours); if (!(h >= 0 && h <= 8760)) throw new Error("hold hours must be 0–8760"); r.holdNewContractsHours = h; }
@@ -542,7 +577,7 @@ route("POST", /^\/api\/app\/held\/([\w-]+)\/(release|reject)$/, owned((req, res,
   const h = s.u.held.find((x) => x.id === m[1]); if (!h) return send(res, 404, { error: "nothing held with that id (it may have expired)" });
   s.u.held = s.u.held.filter((x) => x !== h);
   const a = s.u.activity.find((x) => x.id === h.id);
-  if (Date.now() - h.at >= DAY) { if (a) a.status = "rejected"; save(); return send(res, 200, { ok: false, status: "expired", error: "this send was held for more than 24 h and has expired; ask the agent to sign it again" }); }
+  if (Date.now() - h.at >= DAY) { if (a) a.status = "expired"; save(); return send(res, 200, { ok: false, status: "expired", error: "this send was held for more than 24 h and has expired; ask the agent to sign it again" }); }
   if (m[2] === "reject") { if (a) a.status = "rejected"; save(); return send(res, 200, { ok: true, status: "rejected" }); }
   const lid = "rel-" + h.id; reserve(s.u, lid, h.outWei ?? a?.outWei ?? "0");
   const b = await broadcast(h.raw, h.hash);

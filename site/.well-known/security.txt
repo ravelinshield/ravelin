@@ -1,0 +1,6 @@
+Contact: https://github.com/ravelinshield/ravelin/security/advisories/new
+Contact: https://x.com/useravelin
+Expires: 2027-12-29T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://ravelin.cloud/.well-known/security.txt
+Policy: https://ravelin.cloud/security.html#report

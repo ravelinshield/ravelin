@@ -20,9 +20,9 @@
 <link rel="icon" href="img/logo-32.png" type="image/png" sizes="32x32" />
 <link rel="apple-touch-icon" href="img/logo-180.png" />
 <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="fonts.css?v=25" />
-<link rel="stylesheet" href="ravelin.css?v=25" />
-<link rel="stylesheet" href="page.css?v=25" />
+<link rel="stylesheet" href="fonts.css?v=27" />
+<link rel="stylesheet" href="ravelin.css?v=27" />
+<link rel="stylesheet" href="page.css?v=27" />
 </head>
 <body>
 <header class="nav stuck" id="nav">
@@ -66,7 +66,7 @@
 <tr><td><b class="v-block">block</b></td><td>Refused. The reasons are returned and logged.</td></tr></table>
 <h3>What triggers what</h3>
 <table><tr><th>Finding</th><th>Verdict</th></tr>
-<tr><td>Approval to a plain wallet (not a contract)</td><td class="v-block">block</td></tr>
+<tr><td>Approval to a plain wallet (not a contract), also when it is given through Permit2</td><td class="v-block">block</td></tr>
 <tr><td>Unlimited or operator-wide approval, with "block unlimited approvals" on and the spender not on your allowlist</td><td class="v-block">block</td></tr>
 <tr><td>The call reverts on the fork</td><td class="v-block">block</td></tr>
 <tr><td>The send would take the last 24 h of outflow past your daily cap</td><td class="v-block">block</td></tr>
@@ -75,9 +75,14 @@
 <tr><td>Target contract younger than your hold window (see the note on contract age below)</td><td class="v-review">review</td></tr>
 <tr><td>Assets leave through a contract and nothing comes back, or they end up in a plain wallet</td><td class="v-review">review</td></tr>
 <tr><td>Target not on your allowlist, with "allowlist only" on</td><td class="v-review">review</td></tr>
-<tr><td>The wallet cannot cover the value</td><td class="v-review">review</td></tr></table>
+<tr><td>Token or NFT sent to a plain wallet that is not on your allowlist</td><td class="v-review">review</td></tr>
+<tr><td>Approval that covers your whole balance of that token, or a spender younger than your hold window</td><td class="v-review">review</td></tr>
+<tr><td>More approvals (20), assets (40) or recipients (8) in one send than Ravelin checks one by one</td><td class="v-review">review</td></tr>
+<tr><td>Network fee that could pass 0.01 ETH, on a signed send</td><td class="v-review">review</td></tr>
+<tr><td>The wallet cannot cover the value</td><td class="v-review">review</td></tr>
+<tr><td>Something could not be read or replayed because the chain node did not answer</td><td class="v-review">review</td></tr></table>
 <p>The risk score (0–99) adds up the weight of each finding. It is a quick signal for your agent; the verdict is what Ravelin acts on.</p>
-<div class="note warn"><b>Outflow counts ETH.</b> Per-send and daily caps measure native ETH leaving the wallet. Token transfers are shown in the balance change and checked for approvals and destinations, but they do not count toward the ETH caps yet.</div>
+<div class="note warn"><b>Outflow counts ETH.</b> Per-send and daily caps measure native ETH leaving the wallet. Token transfers are shown in the balance change and checked for approvals and destinations, but they do not count toward the ETH caps yet, and that includes WETH. Network fees do not count either; an unusually high one is held.</div>
 </section>
 
 <section id="mcp"><h2>MCP</h2>
@@ -85,12 +90,23 @@
 <h3>Claude Code</h3>
 <pre><code class="shell">claude mcp add --transport http ravelin https://ravelin.cloud/api/mcp \
   --header &quot;Authorization: Bearer rvl_YOUR_KEY&quot;</code></pre>
-<h3>Cursor, Claude Desktop and other clients</h3>
+<h3>Cursor and other clients that take a URL</h3>
 <pre><code class="json">{
   &quot;mcpServers&quot;: {
     &quot;ravelin&quot;: {
       &quot;url&quot;: &quot;https://ravelin.cloud/api/mcp&quot;,
       &quot;headers&quot;: { &quot;Authorization&quot;: &quot;Bearer rvl_YOUR_KEY&quot; }
+    }
+  }
+}</code></pre>
+<h3>Claude Desktop</h3>
+<p>Its config file starts local programs only, so the small bridge <code>mcp-remote</code> passes the calls on (needs Node.js):</p>
+<pre><code class="json">{
+  &quot;mcpServers&quot;: {
+    &quot;ravelin&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;mcp-remote&quot;, &quot;https://ravelin.cloud/api/mcp&quot;, &quot;--header&quot;, &quot;Authorization:${AUTH_HEADER}&quot;],
+      &quot;env&quot;: { &quot;AUTH_HEADER&quot;: &quot;Bearer rvl_YOUR_KEY&quot; }
     }
   }
 }</code></pre>
@@ -154,7 +170,7 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
   &quot;diff&quot;: [{ &quot;dir&quot;: &quot;out&quot;, &quot;symbol&quot;: &quot;ETH&quot;, &quot;amount&quot;: &quot;1.5&quot;, &quot;asset&quot;: &quot;0xeeee…eeee&quot; }],
   &quot;approvals&quot;: [],
   &quot;outWei&quot;: &quot;1500000000000000000&quot;,
-  &quot;simulated&quot;: { &quot;block&quot;: 143066542, &quot;status&quot;: &quot;success&quot;, &quot;gasUsed&quot;: 21000 }
+  &quot;simulated&quot;: { &quot;block&quot;: 65024475, &quot;status&quot;: &quot;success&quot;, &quot;gasUsed&quot;: 21000 }
 }</code></pre>
 <p>Use <code>value</code> (wei, as a string) instead of <code>value_eth</code> if you prefer.</p>
 <h3>POST /api/v1/submit</h3>
@@ -180,6 +196,8 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
 <ul>
 <li>A simulation shows what a transaction does against the head block. State can change between the check and inclusion; a price can move or a pool can drain.</li>
 <li>Ravelin reads behaviour, not intent. A malicious contract that behaves well on the fork and badly later will not be caught by one replay.</li>
+<li>Off-chain signatures (Permit, Permit2, order signatures) never pass through Ravelin, so it cannot stop your agent from signing one. An approval made that way is only seen when it is used in a send of your own.</li>
+<li>The approval scan reads approvals recorded on token contracts. Allowances kept inside Permit2 are not listed yet.</li>
 <li>Held sends are kept for 24 hours. A held send uses its nonce, so later sends from the same wallet wait behind it until you release or reject it. After a reject that nonce is still unused: have the agent re-sign a transaction with the same nonce (or a zero-value self-send) to unblock the wallet.</li>
 <li>The service is in beta and free. There is no SLA yet.</li>
 </ul>
@@ -197,6 +215,6 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
     <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Kraken or the Ink Foundation</span><span>Simulation lowers risk; it cannot remove it.</span></div>
   </div>
 </footer>
-<script src="page.js?v=25"></script>
+<script src="page.js?v=27"></script>
 </body>
 </html>

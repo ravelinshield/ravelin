@@ -317,7 +317,7 @@
     const b = $("#gBadge");
     if (s >= 60) { b.className = "badge b-red"; b.textContent = "Blocked"; $("#gText").textContent = "Stopped before signing. Your agent is told why."; }
     else if (s >= 25) { b.className = "badge b-amb"; b.textContent = "Held for you"; $("#gText").textContent = "Waits in your dashboard for a tap."; }
-    else { b.className = "badge b-acc"; b.textContent = "Auto-approved"; $("#gText").textContent = "Inside your rules. Signed and sent in one block."; }
+    else { b.className = "badge b-acc"; b.textContent = "Allowed"; $("#gText").textContent = "Inside your rules. Passed on to Ink exactly as your agent signed it."; }
     $("#fCount").textContent = "Findings · " + F.length;
     $("#fList").innerHTML = F.length ? "<ul>" + F.map(([p, t, c]) => `<li><b class="${c === "red" ? "red" : c === "amb" ? "amb" : "g"}">+${p}</b>${t}</li>`).join("") + "</ul>" : '<div class="ok">No issues found. Nothing for you to do.</div>';
   }
