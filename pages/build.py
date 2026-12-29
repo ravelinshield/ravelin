@@ -3,7 +3,7 @@
 import os, re, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
-V = "27"
+V = "29"
 O = "https://ravelin.cloud"
 GH = "https://github.com/ravelinshield/ravelin"
 XURL = "https://x.com/useravelin"

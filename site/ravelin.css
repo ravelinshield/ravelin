@@ -754,3 +754,7 @@ input[type=range]::-webkit-slider-thumb{background:#f3eefb;border-color:#2c2340}
 @media (max-width:560px){.pill{height:auto;min-height:36px;padding:6px 14px 6px 6px}.pill b{flex:none}}
 .how .frame svg,.secart svg,.fw svg,.bx .vis svg{overflow:visible}
 .secart,.bx{overflow:hidden}
+
+/* the top bar jumps to the contract card: keep it clear of the sticky header */
+#token{scroll-margin-top:84px}
+.q .a a{color:var(--accent-2);text-decoration:underline;text-underline-offset:3px}

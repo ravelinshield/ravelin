@@ -671,7 +671,7 @@
 /* $RAVELIN contract, X handle, Buy link and burns: set in /studio (served at /api/token); site/token.json is the fallback */
 (async () => {
   const get = async (u) => { try { const r = await fetch(u, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; } };
-  const t = (await get("/api/token")) || (await get("token.json?t=" + Date.now())) || {};
+  const apply = (t) => {
   const ca = /^0x[0-9a-fA-F]{40}$/.test(t.ca || "") ? t.ca : "";
   const x = /^[A-Za-z0-9_]{1,15}$/.test(t.x || "") ? t.x : "";
   const buy = /^https:\/\/[^\s"'<>]{4,300}$/.test(t.buy || "") ? t.buy : "";
@@ -685,7 +685,7 @@
       btn.disabled = false;
       btn.onclick = async () => {
         try { await navigator.clipboard.writeText(ca); } catch { const r = document.createRange(); r.selectNodeContents(txt); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
-        const old = btn.innerHTML; btn.textContent = "Copied"; setTimeout(() => (btn.innerHTML = old), 1600);
+        btn.dataset.html ||= btn.innerHTML; btn.textContent = "Copied"; clearTimeout(btn._t); btn._t = setTimeout(() => (btn.innerHTML = btn.dataset.html), 1600);
       };
     }
     if (ex) { ex.href = "https://explorer.inkonchain.com/token/" + ca; ex.classList.remove("soon"); }
@@ -694,13 +694,20 @@
     if (bar) {
       bar.href = "#token";
       const up = bar.querySelector(".up"), nm = bar.querySelector(".nm"), tx = bar.querySelector(".tx");
-      if (up) up.textContent = "$" + sym + " is live";
+      if (up) up.textContent = "Live on Ink";
       if (nm) nm.textContent = "$" + sym; // phones hide .up: the ticker still shows here
       if (tx) tx.textContent = "CA " + ca.slice(0, 6) + "…" + ca.slice(-4) + (buy ? " · Copy / Buy" : " · Copy");
     }
     if (buy && side && !document.getElementById("tkBuy")) {
       const a = document.createElement("a"); a.id = "tkBuy"; a.className = "buy"; a.href = buy; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Buy $" + sym;
       side.insertBefore(a, side.firstChild);
+    }
+    // how to buy, first in the FAQ
+    const qa = document.getElementById("qa");
+    if (qa && !document.getElementById("qBuy")) {
+      const q = document.createElement("div"); q.className = "q"; q.id = "qBuy";
+      q.innerHTML = '<button>How do I buy $' + sym + '?<i>+</i></button><div class="a"><div><p>You need a wallet with some ETH on Ink (chain id 57073). ETH on Ethereum or another network has to be moved to Ink first, for example at <a href="https://inkonchain.com/bridge" target="_blank" rel="noopener">inkonchain.com/bridge</a>. Then press Buy in the <a href="#token">official contract card</a> and check that the address there is ' + ca.slice(0, 6) + "…" + ca.slice(-4) + '. Look at the trading fee before you confirm: a launch page can charge a very high one in the first seconds after launch. Keep a little ETH for gas. The price can fall to zero, so only use money you can afford to lose.</p></div></div>';
+      q.firstChild.onclick = () => q.classList.toggle("open"); qa.insertBefore(q, qa.firstChild);
     }
     const burned = t.burned && +t.burned.total > 0 ? t.burned : null;
     if (burned && txt && !document.getElementById("tkBurn")) {
@@ -715,4 +722,11 @@
     const ul = document.getElementById("ftRes");
     if (ul && !ul.querySelector('a[href^="https://x.com/"]')) { const li = document.createElement("li"); li.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">X / Twitter</a>'; ul.insertBefore(li, ul.children[1] || null); }
   }
+  return !!(ca && buy);
+  };
+  // a page opened before the launch picks up the CA by itself, without a refresh
+  const check = async () => { const t = (await get("/api/token")) || (await get("token.json?t=" + Date.now())); return !!t && apply(t); };
+  let done = await check(), last = Date.now();
+  const again = async () => { if (done || document.hidden || Date.now() - last < 5000) return; last = Date.now(); done = await check(); if (done) clearInterval(timer); };
+  const timer = setInterval(again, 20000); document.addEventListener("visibilitychange", again);
 })();
