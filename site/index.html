@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ravelin: Let your bot run hot. Keep your wallet cold.</title>
-<meta name="description" content="One endpoint between your AI agent and every venue on Ink. Each swap replayed on a fork, each approval read, each outflow counted, before anything is broadcast." />
+<meta name="description" content="One endpoint between your AI agent and every venue on Robinhood Chain. Each swap replayed on a fork, each approval read, each outflow counted, before anything is broadcast." />
 <meta name="theme-color" content="#0b0812" />
 <meta property="og:title" content="Ravelin: a dry run for every trade your AI makes" />
-<meta property="og:description" content="A pre-sign guard between your AI agent and Ink. Every send rehearsed on a fork before you sign." />
+<meta property="og:description" content="A pre-sign guard between your AI agent and Robinhood Chain. Every send rehearsed on a fork before you sign." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://ravelin.cloud/" />
 <meta property="og:image" content="https://ravelin.cloud/img/og.jpg" />
@@ -20,12 +20,12 @@
 <link rel="icon" href="img/logo-32.png" type="image/png" sizes="32x32" />
 <link rel="apple-touch-icon" href="img/logo-180.png" />
 <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="fonts.css?v=30" />
-<link rel="stylesheet" href="ravelin.css?v=30" />
+<link rel="stylesheet" href="fonts.css?v=34" />
+<link rel="stylesheet" href="ravelin.css?v=34" />
 </head>
 <body>
 
-<div class="bar"><a href="#guard"><span class="up">Live on Ink</span><span class="sep"></span><span class="nm">Ravelin</span><span class="tx">Guard v1 is running: nothing reaches the chain without a dry run</span><i data-ic="arrow" data-s="14"></i></a></div>
+<div class="bar"><a href="#guard"><span class="up">Live on Robinhood Chain</span><span class="sep"></span><span class="nm">Ravelin</span><span class="tx">Guard v1 is running: nothing reaches the chain without a dry run</span><i data-ic="arrow" data-s="14"></i></a></div>
 
 <header class="nav" id="nav">
   <div class="wrap">
@@ -54,9 +54,9 @@
 <section class="hero" id="top">
   <div class="wrap">
     <div>
-      <a class="pill" href="#guard"><b>LIVE</b>Ink: every send rehearsed before you sign →</a>
+      <a class="pill" href="#guard"><b>LIVE</b>Robinhood Chain: every send rehearsed before you sign →</a>
       <h1>Let your bot run <span class="hl">hot</span>.<span class="g">Keep your wallet cold.</span></h1>
-      <p class="lead">One endpoint for every venue on Ink. Each swap replayed on a fork, each approval read, each outflow counted, all before a single byte is broadcast.</p>
+      <p class="lead">One endpoint for every venue on Robinhood Chain. Each swap replayed on a fork, each approval read, each outflow counted, all before a single byte is broadcast.</p>
       <div class="ctas">
         <a class="btn btn-acc btn-lg" href="/app">Guard my wallet <span class="arr">→</span></a>
         <a class="btn btn-soft btn-lg" href="#guard">Play the 30s demo</a>
@@ -118,7 +118,7 @@
     <div class="head center">
       <span class="eyebrow">Free approval scan</span>
       <h2 class="h2 reveal">Who can still move <span class="g">your tokens today?</span></h2>
-      <p>Approvals never expire on their own. Drop any Ink address below to list every allowance it still grants. The scan is read-only: nothing to connect, nothing to sign. Found one you no longer need? Revoke it from your own wallet in one click.</p>
+      <p>Approvals never expire on their own. Drop any Robinhood Chain address below to list every allowance it still grants. The scan is read-only: nothing to connect, nothing to sign. Found one you no longer need? Revoke it from your own wallet in one click.</p>
     </div>
     <div class="ck">
       <form class="ckf" id="ckForm">
@@ -132,7 +132,7 @@
         <div class="ls"><b id="lsRisky">0</b><span>risky approvals found</span></div>
         <div class="ls"><b id="lsChecks">0</b><span>agent sends checked</span></div>
         <div class="ls"><b id="lsStopped">0</b><span>sends held or blocked</span></div>
-        <p class="lsnote"><span class="dot"></span>Live counts from this server, since <span id="lsSince">launch</span>. Approval activity of <b id="lsIdx">0</b> Ink wallets indexed so far.</p>
+        <p class="lsnote"><span class="dot"></span>Live counts from this server, since <span id="lsSince">launch</span>. Approval activity of <b id="lsIdx">0</b> Robinhood Chain wallets indexed so far.</p>
       </div>
     </div>
   </div>
@@ -143,7 +143,7 @@
   <div class="wrap">
     <div class="head">
       <div><span class="eyebrow">Live guard</span><h2 class="h2 reveal">Every send gets a rehearsal, <span class="g">before real money moves</span></h2></div>
-      <p>Choose a scenario in the panel. Ravelin forks Ink at the head block, runs the transaction there, and shows you what would really happen. Then you make the call.</p>
+      <p>Choose a scenario in the panel. Ravelin forks Robinhood Chain at the head block, runs the transaction there, and shows you what would really happen. Then you make the call.</p>
     </div>
     <div class="frame fade">
       <div class="fw">
@@ -189,7 +189,7 @@
       <div class="r">
         <div style="display:flex;justify-content:space-between"><span class="label">Risk score</span><span class="label">0 · 25 · 60 · 100</span></div>
         <div class="gauge"><svg viewBox="0 0 300 170"><path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="#1e182c" stroke-width="16" stroke-linecap="round"/><path id="gArc" d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="#7132f5" stroke-width="16" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377" style="transition:stroke-dashoffset .5s,stroke .3s"/><g id="gTicks"></g><circle id="gKnob" cx="30" cy="150" r="11" fill="#f3eefb" stroke="#0b0812" stroke-width="3" style="transition:all .5s"/></svg><div class="v" id="gVal">0</div></div>
-        <div class="gauge-st"><span class="badge b-acc" id="gBadge">Allowed</span><p id="gText">Inside your rules. Passed on to Ink exactly as your agent signed it.</p></div>
+        <div class="gauge-st"><span class="badge b-acc" id="gBadge">Allowed</span><p id="gText">Inside your rules. Passed on to Robinhood Chain exactly as your agent signed it.</p></div>
         <div class="finds"><div class="fh label" id="fCount">Findings · 0</div><div id="fList"></div></div>
       </div>
     </div>
@@ -232,13 +232,13 @@
   <div class="wrap">
     <div class="head">
       <div><span class="eyebrow">Why Ravelin</span><h2 class="h2 reveal">Throttle for the bot, <span class="g">brakes for the wallet</span></h2></div>
-      <p>Checks, limits and a running audit trail behind one endpoint. Here is what you can stop watching on Ink.</p>
+      <p>Checks, limits and a running audit trail behind one endpoint. Here is what you can stop watching on Robinhood Chain.</p>
     </div>
     <div class="bento">
       <div class="bx fade">
         <div class="vis"><span class="cap2">click a node · checked <b id="routed">0</b></span><svg id="isoWhy" style="width:100%;height:100%"></svg></div>
         <span class="label2">Connect</span><h3>One endpoint. Every contract.</h3>
-        <p>Keep the venues and SDKs you already use. Point your agent at one Ravelin URL and every send, to any pool, book or contract on Ink, gets the same checks before it lands.</p>
+        <p>Keep the venues and SDKs you already use. Point your agent at one Ravelin URL and every send, to any pool, book or contract on Robinhood Chain, gets the same checks before it lands.</p>
         <div class="chips"><span class="tag"><i></i>Any contract</span><span class="tag"><i class="k"></i>MCP · RPC · REST</span></div>
       </div>
       <div class="bx fade">
@@ -308,12 +308,12 @@
 <section class="sec" id="chain">
   <div class="wrap">
     <div class="head">
-      <div><span class="eyebrow">Live chain</span><h2 class="h2 reveal">Ink, <span class="g">this second</span></h2></div>
+      <div><span class="eyebrow">Live chain</span><h2 class="h2 reveal">Robinhood Chain, <span class="g">this second</span></h2></div>
       <p>No mockup. These figures stream from the same RPC Ravelin simulates against. Every check starts from the newest block shown here.</p>
     </div>
     <div class="ch fade">
       <div class="big">
-        <span class="label"><span class="dot live"></span><span id="chSt">Connecting · chain 57073</span></span>
+        <span class="label"><span class="dot live"></span><span id="chSt">Connecting · chain 4663</span></span>
         <span class="label" style="margin-top:22px">Latest block</span>
         <div class="bn" id="chBn">#…</div>
         <div class="blocks" id="chBars"></div>
@@ -324,7 +324,7 @@
         <div class="m4"><span class="label">Base fee</span><b id="chFee">…</b><small>gwei (latest)</small></div>
         <div class="m4"><span class="label">Block pace</span><b id="chPace">…</b><small>blocks / second</small></div>
         <div class="m4"><span class="label">Gas used</span><b id="chGas">…</b><small>in this block</small></div>
-        <div class="why"><span class="label">Why it matters</span>A new block lands every second, faster than you can read a wallet popup. Ravelin simulates at the head, so what you approve is what the chain would do right now.</div>
+        <div class="why"><span class="label">Why it matters</span>Blocks land faster than you can read a wallet popup. Ravelin simulates at the head, so what you approve is what the chain would do right now.</div>
       </div>
     </div>
   </div>
@@ -456,23 +456,23 @@
       <div class="ls fade"><span class="cube"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l9 5-9 5-9-5z" fill="#e2dcf3"/><path d="M3 7l9 5v10l-9-5z" fill="#c8bde6"/><path d="M21 7l-9 5v10l9-5z" fill="#b3a7d6"/></svg></span><h5>Trade with a brake</h5><p>Every send is rehearsed. Risky ones wait for your tap.</p></div>
     </div>
     <div class="ctas"><a class="btn btn-acc btn-lg" href="/app">Open the app <span class="arr">→</span></a><a class="btn btn-soft btn-lg" href="#guard">Try the guard</a></div>
-    <p class="fine">Live on Ink · free · non-custodial</p>
+    <p class="fine">Live on Robinhood Chain · free · non-custodial</p>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <div class="ft">
-      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Ink. Every trade rehearsed before you sign.</p></div>
+      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Robinhood Chain. Every trade rehearsed before you sign.</p></div>
       <div><h6>PRODUCT</h6><ul><li><a href="/app">Open app</a></li><li><a href="#scan">Approval scan</a></li><li><a href="#guard">Live guard</a></li><li><a href="#roadmap">Roadmap</a></li></ul></div>
       <div><h6>DEVELOPERS</h6><ul><li><a href="docs.html">Docs</a></li><li><a href="docs.html#mcp">MCP quickstart</a></li><li><a href="docs.html#rpc">RPC proxy</a></li><li><a href="docs.html#rest">REST API</a></li></ul></div>
       <div><h6>RESOURCES</h6><ul id="ftRes"><li><a href="https://github.com/ravelinshield/ravelin" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://x.com/useravelin" target="_blank" rel="noopener">X / Twitter</a></li><li><a href="learn.html">Guides</a></li><li><a href="security.html">Security</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul></div>
     </div>
-    <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Kraken or the Ink Foundation</span><span>Simulation lowers risk; it cannot remove it.</span></div>
+    <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Robinhood Markets, Inc.</span><span>Simulation lowers risk; it cannot remove it.</span></div>
   </div>
 </footer>
 
-<script src="iso.js?v=30"></script>
-<script src="ravelin.js?v=30"></script>
+<script src="iso.js?v=34"></script>
+<script src="ravelin.js?v=34"></script>
 </body>
 </html>

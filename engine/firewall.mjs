@@ -25,7 +25,7 @@ const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
 const T_PERMIT2 = new Set(["0xda9fa7c1b00402c17d0161b249b1ab8bbec047c5a52207b9c112deffd817036b", "0xc6a377bfc4eb120024a8ac08eef205be16b817020812c73223e81d1bdb9708ec"]);
 const WEI = 10n ** 18n, DAY = 86_400_000, MAX_HELD = 100, MAX_HELD_CHARS = 600_000; // signed bytes kept per owner, in hex characters
 const MAX_APPROVALS = 20, MAX_ASSETS = 40, MAX_RECIPIENTS = 8; // looked at one by one; a send with more than this is held
-const FEE_HOLD = WEI / 100n; // a signed send whose network fee could pass 0.01 ETH is held (a normal one on Ink costs a tiny fraction of that)
+const FEE_HOLD = WEI / 100n; // a signed send whose network fee could pass 0.01 ETH is held (a normal one on Robinhood Chain costs a tiny fraction of that)
 const lc = (a) => (a || "").toLowerCase();
 const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || "");
 const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
@@ -122,11 +122,22 @@ async function kind(a) {
   try { const v = await codeKind(a); capSet(kindCache, a, { v, t: Date.now() }, 20_000); return v; } catch { return "unknown"; }
 }
 const isWallet = (k) => k === "wallet" || k === "delegated";
-// Age in hours; Infinity when the contract is older than the rule's window (`hours`), null when the read failed (the
-// caller holds the send). Ink makes one block a second.
-async function ageHours(addr, head, hours) {
-  try { const b = await bornInfo(addr, head, Math.ceil(hours * 3600)); return b.older ? Infinity : Math.max(0, (head - b.block) / 3600); }
-  catch { return null; }
+// birth timestamp per contract (seconds); the age is worked out against now, so it keeps growing. null = unknown.
+const ageCache = new Map();
+// Age in hours, Infinity when the contract is older than the state the RPC keeps (then it is not "young" by any
+// hold window this RPC can check), null when the read failed (the caller holds the send).
+async function ageHours(addr, head) {
+  let ts = ageCache.get(addr);
+  if (ts == null) {
+    try {
+      const b = await bornInfo(addr, head);
+      if (b.min) return Infinity;
+      const bb = await rpc("eth_getBlockByNumber", [hx(BigInt(b.block)), false]);
+      ts = parseInt(bb.timestamp, 16); if (!Number.isFinite(ts)) return null;
+      capSet(ageCache, addr, ts, 20_000);
+    } catch { return null; }
+  }
+  return Math.max(0, (Date.now() / 1000 - ts) / 3600);
 }
 const fmtAge = (h) => (h < 1 ? Math.max(1, Math.round(h * 60)) + " min" : h < 48 ? Math.round(h) + " h" : Math.round(h / 24) + " days");
 const word = (data, i) => { const w = data.slice(2 + i * 64, 2 + (i + 1) * 64); return w.length === 64 ? BigInt("0x" + w) : 0n; };
@@ -234,7 +245,7 @@ export async function analyze(tx, u) {
       else if (a.value >= tb) add("review", 25, `Approves ${fmtUnits(a.value, m.decimals)} ${m.symbol} to ${short(a.spender)}: that covers your whole ${m.symbol} balance.`);
     }
     if (sk === "contract" && !allowed && R.holdNewContractsHours > 0) {
-      const age = await ageHours(a.spender, head, R.holdNewContractsHours);
+      const age = await ageHours(a.spender, head);
       if (age == null) add("review", 20, `Could not verify when the spender ${short(a.spender)} was deployed (chain read failed).`);
       else if (age < R.holdNewContractsHours) add("review", 20, `The spender ${short(a.spender)} was deployed ${fmtAge(age)} ago (your rule holds anything under ${R.holdNewContractsHours} h).`);
     }
@@ -261,7 +272,7 @@ export async function analyze(tx, u) {
   }
   if (viaContract && !directTransfer && ok && anyOut && !anyIn && !approvals.length) add("review", 30, "Assets leave the wallet and nothing comes back.");
   if (to && toKind === "contract" && R.holdNewContractsHours > 0) {
-    const age = await ageHours(to, head, R.holdNewContractsHours);
+    const age = await ageHours(to, head);
     if (age == null) add("review", 20, `Could not verify when ${short(to)} was deployed (chain read failed).`);
     else if (age < R.holdNewContractsHours) add("review", 20, `The contract was deployed ${fmtAge(age)} ago (your rule holds anything under ${R.holdNewContractsHours} h).`);
   }
@@ -303,7 +314,7 @@ function pruneHeld(u) {
 export function submitSigned(ctx, raw, via) { return serial(ctx.owner, () => submitNow(ctx, raw, via)); }
 async function submitNow(ctx, raw, via) {
   let tx; try { tx = decodeSignedTx(raw); } catch (e) { return { status: "invalid", error: e.message }; }
-  if (tx.chainId !== BigInt(CHAIN_ID)) return { status: "invalid", error: tx.chainId === null ? `unprotected transaction (no chain id): sign it for Ink (${CHAIN_ID})` : `signed for chain ${tx.chainId}, not Ink (${CHAIN_ID})` };
+  if (tx.chainId !== BigInt(CHAIN_ID)) return { status: "invalid", error: tx.chainId === null ? `unprotected transaction (no chain id): sign it for Robinhood Chain (${CHAIN_ID})` : `signed for chain ${tx.chainId}, not Robinhood Chain (${CHAIN_ID})` };
   // the very same signed bytes again (a client retry): one held entry and one line on the spend ledger are enough
   pruneHeld(ctx.u);
   const waiting = ctx.u.held.find((h) => h.hash === tx.hash);
@@ -424,9 +435,9 @@ route("POST", /^\/api\/rpc\/(rvl_[A-Za-z0-9_-]+)$/, keyed(async (req, res, ctx) 
 /* ---------------- MCP (streamable HTTP, JSON responses) ---------------- */
 const TX_PROPS = { from: { type: "string", description: "sender address (your agent's wallet)" }, to: { type: "string", description: "target address; omit for a contract deploy" }, value_eth: { type: "string", description: "ETH value, e.g. \"0.1\"" }, data: { type: "string", description: "calldata hex, 0x for none" } };
 const TOOLS = [
-  { name: "simulate_tx", description: "Replay an unsigned transaction on a fork of Ink and get Ravelin's verdict (allow / review / block), risk score, balance changes, approvals and reasons. Call this before signing anything.", inputSchema: { type: "object", properties: TX_PROPS, required: ["from"] } },
+  { name: "simulate_tx", description: "Replay an unsigned transaction on a fork of Robinhood Chain and get Ravelin's verdict (allow / review / block), risk score, balance changes, approvals and reasons. Call this before signing anything.", inputSchema: { type: "object", properties: TX_PROPS, required: ["from"] } },
   { name: "submit_signed_tx", description: "Hand Ravelin a signed transaction. Allowed sends are broadcast; risky ones are held for the owner or blocked, with reasons.", inputSchema: { type: "object", properties: { raw: { type: "string", description: "signed transaction hex" } }, required: ["raw"] } },
-  { name: "check_approvals", description: "List the open token approvals of an address on Ink (who can still move its tokens).", inputSchema: { type: "object", properties: { address: { type: "string" } }, required: ["address"] } },
+  { name: "check_approvals", description: "List the open token approvals of an address on Robinhood Chain (who can still move its tokens).", inputSchema: { type: "object", properties: { address: { type: "string" } }, required: ["address"] } },
   { name: "get_rules", description: "Read the spending rules the owner set for this key: per-send cap, daily cap, allowlist and holds.", inputSchema: { type: "object", properties: {} } },
   { name: "get_activity", description: "Recent sends and checks with their verdicts.", inputSchema: { type: "object", properties: { limit: { type: "number" } } } },
   { name: "risk_score", description: "Quick risk score (0–99) and the top reasons for an unsigned transaction.", inputSchema: { type: "object", properties: TX_PROPS, required: ["from"] } },
@@ -455,7 +466,7 @@ async function mcpOne(ctx, m) {
   const out = (o) => ({ jsonrpc: "2.0", id: m.id, ...o });
   if (m.id === undefined) return null; // notification
   switch (m.method) {
-    case "initialize": return out({ result: { protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "ravelin", version: "0.1.0" }, instructions: "Ravelin checks transactions on Ink before they are signed. Call simulate_tx before signing; send signed bytes with submit_signed_tx. Never ask the user for a private key." } });
+    case "initialize": return out({ result: { protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "ravelin", version: "0.1.0" }, instructions: "Ravelin checks transactions on Robinhood Chain before they are signed. Call simulate_tx before signing; send signed bytes with submit_signed_tx. Never ask the user for a private key." } });
     case "ping": return out({ result: {} });
     case "tools/list": return out({ result: { tools: TOOLS } });
     case "tools/call": {

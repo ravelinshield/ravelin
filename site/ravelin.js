@@ -119,7 +119,7 @@
   hero.box({ x: 7.8, y: 6, w: 1.1, d: 1.1, h: 1.1, c: "white", label: "pools", slots: ["LP", "LP"] });
   hero.box({ x: 0.8, y: 5, w: 1, d: 0.9, h: 0.6, c: "sand", label: "wallet" });
   hero.box({ x: 2.2, y: 7.6, w: 0.9, d: 0.9, h: 0.6, c: "red", label: "drain", labelColor: "#fff", x2: false });
-  hero.box({ x: 4.6, y: 8, w: 1.5, d: 1.4, h: 1.3, c: "white", label: "chain", slots: ["INK", "L2", "RPC"], top: "fan" });
+  hero.box({ x: 4.6, y: 8, w: 1.5, d: 1.4, h: 1.3, c: "white", label: "chain", slots: ["RH", "L2", "RPC"], top: "fan" });
   hero.finish(10);
   const hp = { pass: 0, block: 0, kept: 0, busy: false, touched: false };
   const toast = (el, ms) => { el.classList.remove("hide"); clearTimeout(el.__t); el.__t = setTimeout(() => el.classList.add("hide"), ms || 2400); };
@@ -155,7 +155,7 @@
   (async function loop() { let i = 0; await sleep(900); for (;;) { if (heroVis && !hp.touched) (i++ % 2 ? heroDrain : heroSwap)(); await sleep(3600); } })();
 
   /* ---------------- approval scan ---------------- */
-  const NET = { chainId: "0xdef1", chainName: "Ink", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc-gel.inkonchain.com"], blockExplorerUrls: ["https://explorer.inkonchain.com"] };
+  const NET = { chainId: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] };
   const isHexAddr = (v) => /^0x[0-9a-fA-F]{40}$/.test(String(v || ""));
   let scanOwner = "", scanList = [];
   $("#ckForm").onsubmit = async (e) => {
@@ -163,7 +163,7 @@
     const a = $("#ckAddr").value.trim();
     const out = $("#ckOut");
     if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { out.innerHTML = `<div class="ckr"><div class="msg">That does not look like an address. Paste a full 0x… address (42 characters).</div></div>`; return; }
-    out.innerHTML = `<div class="ckr"><div class="msg"><span class="spin"></span>&nbsp; Reading every Approval event for ${a.slice(0, 6)}…${a.slice(-4)} on Ink. This takes a few seconds.</div></div>`;
+    out.innerHTML = `<div class="ckr"><div class="msg"><span class="spin"></span>&nbsp; Reading every Approval event for ${a.slice(0, 6)}…${a.slice(-4)} on Robinhood Chain. This can take up to half a minute.</div></div>`;
     try {
       const r = await fetch("/api/scan?address=" + encodeURIComponent(a));
       const j = await r.json().catch(() => ({ error: r.status === 504 || r.status === 502 ? "The scan took too long and timed out. Try again in a minute; results are cached once it finishes." : "Unexpected answer from the scan (" + r.status + ")." }));
@@ -176,11 +176,12 @@
       const sh = (v) => { v = String(v || ""); return escH(v.slice(0, 8) + "…" + v.slice(-4)); };
       const rows = L.map((x, i) => `<div class="row" data-i="${i}"><div><b>${sym(x.symbol)}</b><div class="m">${sh(x.token)}</div></div><div class="m">spender ${sh(x.spender)} · ${escH(x.spenderKind)}</div><div class="acts">${x.unlimited ? '<span class="badge b-red">Unlimited</span>' : x.spenderKind === "wallet" ? '<span class="badge b-red">To a wallet</span>' : '<span class="badge b-mute">' + escH(String(x.amount || "").replace(/[<>"'&]/g, "")) + "</span>"}<button class="rvk" type="button" data-i="${i}">Revoke</button></div></div>`).join("");
       const text = risky
-        ? `I just scanned my wallet with Ravelin: ${L.length} open approval${L.length === 1 ? "" : "s"}, ${risky} of them risky.\n\nApprovals never expire on their own. Check yours on Ink, free:`
-        : L.length ? `I just scanned my wallet with Ravelin: ${L.length} open approval${L.length === 1 ? "" : "s"}, none risky.\n\nApprovals never expire on their own. Check yours on Ink, free:`
-        : `0 open approvals found on Ink, checked with Ravelin.\n\nApprovals never expire on their own. Check yours, free:`;
+        ? `I just scanned my wallet with Ravelin: ${L.length} open approval${L.length === 1 ? "" : "s"}, ${risky} of them risky.\n\nApprovals never expire on their own. Check yours on Robinhood Chain, free:`
+        : L.length ? `I just scanned my wallet with Ravelin: ${L.length} open approval${L.length === 1 ? "" : "s"}, none risky.\n\nApprovals never expire on their own. Check yours on Robinhood Chain, free:`
+        : j.partial ? `I just checked my wallet for open token approvals with Ravelin.\n\nApprovals never expire on their own. Check yours on Robinhood Chain, free:`
+        : `0 open approvals found on Robinhood Chain, checked with Ravelin.\n\nApprovals never expire on their own. Check yours, free:`;
       const share = "https://x.com/intent/post?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent("https://ravelin.cloud/#scan");
-      out.innerHTML = `<div class="ckr"><div class="hd"><span><b>${L.length}</b> open approval${L.length === 1 ? "" : "s"}${risky ? ` · <span class="red">${risky} risky</span>` : ""}</span><span class="label">${j.fullHistory ? "every token, since block 0" : j.unread ? fmt(+j.unread) + " approvals could not be read, scan again" : +j.indexedFrom > 0 ? "every token, since block " + fmt(+j.indexedFrom) : "partial answer, scan again in a minute"}</span></div>${rows || `<div class="msg">${j.fullHistory ? "No open approvals. Nothing can spend this wallet's tokens right now." : "No open approvals in the part that was read."}</div>`}${L.length ? '<div class="note" id="rvNote">Revoke sends one transaction from the wallet that gave the approval (a small gas fee). Ravelin never sees your key.</div>' : ""}<div class="share"><span>Share the result, not the address.</span><a class="btn btn-soft btn-sm" href="${share}" target="_blank" rel="noopener"><i data-ic="xl" data-s="13"></i>Share on X</a></div></div>`;
+      out.innerHTML = `<div class="ckr"><div class="hd"><span><b>${L.length}</b> open approval${L.length === 1 ? "" : "s"}${risky ? ` · <span class="red">${risky} risky</span>` : ""}</span><span class="label">${j.partial ? `common tokens and spenders, any age` : `${+j.tokensChecked || 0} busiest tokens, full history`} · every token, last ${fmt(Math.max(0, (+j.head || 0) - (+j.recentFrom || +j.head || 0)))} blocks</span></div>${rows || (j.partial ? '<div class="msg">No open approvals among common tokens and spenders, or in recent blocks. An old approval on a rare token would not show here.</div>' : '<div class="msg">No open approvals found on the tokens checked.</div>')}${L.length ? '<div class="note" id="rvNote">Revoke sends one transaction from the wallet that gave the approval (a small gas fee). Ravelin never sees your key.</div>' : ""}<div class="share"><span>Share the result, not the address.</span><a class="btn btn-soft btn-sm" href="${share}" target="_blank" rel="noopener"><i data-ic="xl" data-s="13"></i>Share on X</a></div></div>`;
       paintIcons(out);
       loadStats();
     } catch (err) {
@@ -210,7 +211,7 @@
       const hash = await eth.request({ method: "eth_sendTransaction", params: [{ from, to: x.token, data }] });
       if (!/^0x[0-9a-fA-F]{64}$/.test(String(hash))) throw new Error("The wallet did not return a transaction hash.");
       btn.textContent = "Revoked"; btn.closest(".row").classList.add("rv");
-      say(`Revoke sent: <a href="https://explorer.inkonchain.com/tx/${hash}" target="_blank" rel="noopener">view the transaction</a>. Scan again in a minute to confirm it is gone.`);
+      say(`Revoke sent: <a href="https://robinhoodchain.blockscout.com/tx/${hash}" target="_blank" rel="noopener">view the transaction</a>. Scan again in a minute to confirm it is gone.`);
     } catch (e) {
       btn.disabled = false; btn.textContent = label;
       say(escH(e && e.code === 4001 ? "Cancelled in the wallet. Nothing was sent." : (e && e.message) || "The wallet refused the request."));
@@ -242,7 +243,7 @@
   gs.box({ x: 1, y: 1, w: 1.3, d: 1.2, h: 1.5, c: "green", label: "agent", slots: ["MCP", "BOT"] });
   gs.box({ x: 5.6, y: 0.8, w: 1.2, d: 1.2, h: 1.1, c: "white", label: "fork", slots: ["SIM", "HEAD"] });
   gs.box({ x: 3.6, y: 2.6, w: 1.8, d: 1.8, h: 1.1, c: "black", label: "ravelin", labelColor: "#c9b3ff", slots: ["SIM", "RULES"], top: "shield" });
-  gs.box({ x: 6.3, y: 4.8, w: 1.5, d: 1.4, h: 1.2, c: "white", label: "chain", slots: ["INK", "RPC"], top: "fan" });
+  gs.box({ x: 6.3, y: 4.8, w: 1.5, d: 1.4, h: 1.2, c: "white", label: "chain", slots: ["RH", "RPC"], top: "fan" });
   gs.box({ x: 1, y: 5.1, w: 0.9, d: 0.9, h: 0.6, c: "red", label: "drain", labelColor: "#fff" });
   gs.finish(10);
   const SC = {
@@ -317,7 +318,7 @@
     const b = $("#gBadge");
     if (s >= 60) { b.className = "badge b-red"; b.textContent = "Blocked"; $("#gText").textContent = "Stopped before signing. Your agent is told why."; }
     else if (s >= 25) { b.className = "badge b-amb"; b.textContent = "Held for you"; $("#gText").textContent = "Waits in your dashboard for a tap."; }
-    else { b.className = "badge b-acc"; b.textContent = "Allowed"; $("#gText").textContent = "Inside your rules. Passed on to Ink exactly as your agent signed it."; }
+    else { b.className = "badge b-acc"; b.textContent = "Allowed"; $("#gText").textContent = "Inside your rules. Passed on to Robinhood Chain exactly as your agent signed it."; }
     $("#fCount").textContent = "Findings · " + F.length;
     $("#fList").innerHTML = F.length ? "<ul>" + F.map(([p, t, c]) => `<li><b class="${c === "red" ? "red" : c === "amb" ? "amb" : "g"}">+${p}</b>${t}</li>`).join("") + "</ul>" : '<div class="ok">No issues found. Nothing for you to do.</div>';
   }
@@ -474,7 +475,7 @@
 
   /* ---------------- use cases ---------------- */
   const UC = [
-    { t: "Let the AI trade. Sleep anyway.", p: "Ask Claude to rotate into stables or chase a new pool on Ink. Every send it makes is rehearsed first, and anything risky is shown to you in plain words and waits for your tap.", l: ["Unlimited approvals never go through", "A daily cap the agent cannot lift", "Scan old approvals and see what to revoke"], c: ["Scan my approvals →", "#scan"], s: "traders · session", chat: [["me", "you", "Put 0.3 ETH into the new SQUID/ETH pool"], ["ag", "agent", "Drafted: approve SQUID + add liquidity"], ["vg", "ravelin", "Held: pool contract deployed 5 hours ago"], ["me", "you", "Skip it. Check again next week."]] },
+    { t: "Let the AI trade. Sleep anyway.", p: "Ask Claude to rotate into tokenized stocks or chase a new pool. Every send it makes is rehearsed first, and anything risky is shown to you in plain words and waits for your tap.", l: ["Unlimited approvals never go through", "A daily cap the agent cannot lift", "Scan old approvals and see what to revoke"], c: ["Scan my approvals →", "#scan"], s: "traders · session", chat: [["me", "you", "Put 0.3 ETH into the new TSLA/ETH pool"], ["ag", "agent", "Drafted: approve TSLA + add liquidity"], ["vg", "ravelin", "Held: pool contract deployed 5 hours ago"], ["me", "you", "Skip it. Check again next week."]] },
     { t: "Swap one URL. Keep your code.", p: "Point your bot's RPC at Ravelin. Reads go straight through; every signed send is simulated first. Held and blocked sends come back as a JSON-RPC error your bot already knows how to handle.", l: ["Works with viem, ethers and web3.py", "Signing stays local; signing methods are refused", "Held sends release with the same signed bytes"], c: ["Read the RPC docs →", "docs.html#rpc"], s: "grid-runner · rpc", chat: [["ag", "bot", "<code>eth_sendRawTransaction 0x02f8…</code>"], ["vg ok", "ravelin", "allow · risk 3 · hash 0x8c1…e4"], ["ag", "bot", "<code>eth_sendRawTransaction 0x02f9…</code>"], ["vg bad", "ravelin", "-32003 blocked: unlimited approval to 0x91c…7e2"]] },
     { t: "Give Claude tools with a fence.", p: "One command adds Ravelin as an MCP server. The agent can simulate, submit and read your rules, but it can never change them. When something is refused, the tool result says why and what to do instead.", l: ["Seven tools, loaded on demand", "Rules are read-only to the agent", "Every call lands in the same audit log"], c: ["MCP quickstart →", "docs.html#mcp"], s: "claude-code · mcp", chat: [["me", "you", "Approve the router so you can swap my USDG"], ["ag", "agent", "Calling simulate_tx: approve(router, MAX)"], ["vg bad", "ravelin", "block: unlimited approval. Approve 250 USDG instead."], ["ag", "agent", "Retried with 250 USDG. Passed, risk 1."]] },
   ];
@@ -499,9 +500,9 @@
   /* ---------------- audit log ---------------- */
   const AG = ["claude-desk", "grid-runner", "lp-keeper", "dca-weekly", "cursor-ops"];
   const ACT = [
-    ["swap 1.5 ETH → USDG", "AMM v3", "p"], ["swap 400 USDG → kBTC", "AMM v2", "p"], ["limit buy 0.8 ETH @ 3,520", "CLOB", "p"], ["add liquidity ETH/USDG", "Pool 0.05%", "p"],
-    ["swap 900 USDG → wAAPLx", "RFQ", "p"], ["approve MAX → 0x4b…9d0c", "unknown", "b"], ["setApprovalForAll → 0x2e…41a7", "unknown", "b"], ["swap 0.3 ETH → PEPE2", "AMM v2", "n"],
-    ["send 3 ETH → 0xd0…11af", "transfer", "n"], ["swap 50 USDG → WETH", "AMM v3", "p"], ["remove liquidity ETH/USDG", "Pool 0.3%", "p"], ["swap 2 ETH → USDG", "reverts", "b"],
+    ["swap 1.5 ETH → USDG", "AMM v3", "p"], ["swap 400 USDG → NVDA", "AMM v2", "p"], ["limit buy 0.8 ETH @ 3,520", "CLOB", "p"], ["add liquidity ETH/USDG", "Pool 0.05%", "p"],
+    ["swap 900 USDG → HOOD", "RFQ", "p"], ["approve MAX → 0x4b…9d0c", "unknown", "b"], ["setApprovalForAll → 0x2e…41a7", "unknown", "b"], ["swap 0.3 ETH → PEPE2", "AMM v2", "n"],
+    ["send 3 ETH → 0xd0…11af", "transfer", "n"], ["swap 50 USDG → AAPL", "AMM v3", "p"], ["remove liquidity ETH/USDG", "Pool 0.3%", "p"], ["swap 2 ETH → USDG", "reverts", "b"],
   ];
   const SN = { p: "Passed", b: "Blocked", n: "Needs you" };
   let auF = "all", auOn = true, auP = 18424, auB = 1241;
@@ -553,7 +554,7 @@
         lastN = n;
         if (!hist.length || hist[hist.length - 1].n < n) hist.push({ n, t: parseInt(b.timestamp, 16), tx: b.transactions.length });
         if (hist.length > 40) hist.shift();
-        $("#chSt").textContent = "Live · chain 57073";
+        $("#chSt").textContent = "Live · chain 4663";
         const bn = $("#chBn"); bn.textContent = "#" + fmt(n); bn.classList.add("on");
         $("#chTx").textContent = b.transactions.length;
         $("#chFee").textContent = b.baseFeePerGas ? +(parseInt(b.baseFeePerGas, 16) / 1e9).toPrecision(3) : "–";
@@ -561,7 +562,7 @@
         if (hist.length > 1) {
           const a = hist[0], z = hist[hist.length - 1];
           const dt = z.t - a.t;
-          $("#chPace").textContent = dt > 0 ? ((z.n - a.n) / dt).toFixed(1) : "1";
+          $("#chPace").textContent = dt > 0 ? ((z.n - a.n) / dt).toFixed(1) : "4+";
         }
         const mx = Math.max(1, ...hist.map((h) => h.tx));
         $("#chBars").innerHTML = hist.map((h) => `<i style="height:${Math.max(3, (h.tx / mx) * 100)}%"></i>`).join("");
@@ -584,7 +585,7 @@
   hs.box({ x: 1, y: 1.8, w: 1.3, d: 1.3, h: 1.6, c: "green", label: "agent", slots: ["MCP", "BOT"] });
   hs.box({ x: 5, y: 1.8, w: 1.4, d: 1.3, h: 1.1, c: "white", label: "simulate", slots: ["FORK", "HEAD"] });
   hs.box({ x: 9, y: 1.7, w: 1.6, d: 1.5, h: 1.2, c: "black", label: "release", labelColor: "#c9b3ff", slots: ["PASS", "HOLD"], top: "shield" });
-  hs.box({ x: 12.6, y: 1.8, w: 1.5, d: 1.4, h: 1.4, c: "white", label: "chain", slots: ["INK", "L2", "RPC"], top: "fan" });
+  hs.box({ x: 12.6, y: 1.8, w: 1.5, d: 1.4, h: 1.4, c: "white", label: "chain", slots: ["RH", "L2", "RPC"], top: "fan" });
   hs.finish(0);
   const HS = [["Plug in once", "Paste a single endpoint into Claude, Cursor or your own bot. No per-venue SDKs, no API maze."], ["Rehearse every send", "Each transaction runs on a fork of the head block. You see the real balance change, not a guess."], ["Release on your terms", "Inside your rules it goes straight to your signer. Anything else waits for your tap, or dies before the chain."]];
   const hChip = hs.chip(HX[0], 2.5, 0.05, "green");
@@ -641,7 +642,7 @@
   const CODE = [
     ["Claude Code", "shell", `claude mcp add --transport http ravelin ${O}/api/mcp \\\n  --header "Authorization: Bearer rvl_YOUR_KEY"`, "One command. Claude gets simulate_tx, submit_signed_tx and five more tools."],
     ["Cursor / Desktop", "json", `{\n  "mcpServers": {\n    "ravelin": {\n      "url": "${O}/api/mcp",\n      "headers": { "Authorization": "Bearer rvl_YOUR_KEY" }\n    }\n  }\n}`, "Paste into your MCP config and restart the client."],
-    ["viem", "ts", `import { createWalletClient, http } from "viem";\n\nconst wallet = createWalletClient({\n  account,\n  chain: ink, // id 57073\n  transport: http("${O}/api/rpc/rvl_YOUR_KEY"),\n});`, "Reads pass straight through. Every eth_sendRawTransaction is checked first."],
+    ["viem", "ts", `import { createWalletClient, http } from "viem";\n\nconst wallet = createWalletClient({\n  account,\n  chain: robinhoodChain, // id 4663\n  transport: http("${O}/api/rpc/rvl_YOUR_KEY"),\n});`, "Reads pass straight through. Every eth_sendRawTransaction is checked first."],
     ["web3.py", "python", `from web3 import Web3\n\nw3 = Web3(Web3.HTTPProvider("${O}/api/rpc/rvl_YOUR_KEY"))\ntx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)`, "Held or blocked sends raise a -32003 error with the reasons."],
     ["REST", "shell", `curl -X POST ${O}/api/v1/check \\\n  -H "Authorization: Bearer rvl_YOUR_KEY" \\\n  -H "content-type: application/json" \\\n  -d '{"from":"0xYourAgent","to":"0xRouter","value_eth":"0.01","data":"0x…"}'`, "Returns a verdict (allow, review or block), a risk score and the reasons."],
   ];
@@ -690,13 +691,13 @@
         btn.dataset.html ||= btn.innerHTML; btn.textContent = "Copied"; clearTimeout(btn._t); btn._t = setTimeout(() => (btn.innerHTML = btn.dataset.html), 1600);
       };
     }
-    if (ex) { ex.href = "https://explorer.inkonchain.com/token/" + ca; ex.classList.remove("soon"); }
+    if (ex) { ex.href = "https://robinhoodchain.blockscout.com/token/" + ca; ex.classList.remove("soon"); }
     // the top bar points buyers straight to the official card (CA, Copy, Buy) instead of the product pitch
     const bar = document.querySelector(".bar a");
     if (bar) {
       bar.href = "#token";
       const up = bar.querySelector(".up"), nm = bar.querySelector(".nm"), tx = bar.querySelector(".tx");
-      if (up) up.textContent = "Live on Ink";
+      if (up) up.textContent = "Live on Robinhood Chain";
       if (nm) nm.textContent = "$" + sym; // phones hide .up: the ticker still shows here
       if (tx) tx.textContent = "CA " + ca.slice(0, 6) + "…" + ca.slice(-4) + (buy ? " · Copy / Buy" : " · Copy");
     }
@@ -708,7 +709,7 @@
     const qa = document.getElementById("qa");
     if (qa && !document.getElementById("qBuy")) {
       const q = document.createElement("div"); q.className = "q"; q.id = "qBuy";
-      q.innerHTML = '<button>How do I buy $' + sym + '?<i>+</i></button><div class="a"><div><p>You need a wallet with some ETH on Ink (chain id 57073). ETH on Ethereum or another network has to be moved to Ink first, for example at <a href="https://inkonchain.com/bridge" target="_blank" rel="noopener">inkonchain.com/bridge</a>. Then press Buy in the <a href="#token">official contract card</a> and check that the address there is ' + ca.slice(0, 6) + "…" + ca.slice(-4) + '. Look at the trading fee before you confirm: a launch page can charge a very high one in the first seconds after launch. Keep a little ETH for gas. The price can fall to zero, so only use money you can afford to lose.</p></div></div>';
+      q.innerHTML = '<button>How do I buy $' + sym + '?<i>+</i></button><div class="a"><div><p>You need a wallet with some ETH on Robinhood Chain (chain id 4663). ETH on Ethereum or another network has to be moved to Robinhood Chain first, the bridges are listed at <a href="https://docs.robinhood.com/chain/bridging/" target="_blank" rel="noopener">docs.robinhood.com/chain/bridging</a>. Then press Buy in the <a href="#token">official contract card</a> and check that the address there is ' + ca.slice(0, 6) + "…" + ca.slice(-4) + '. Look at the trading fee before you confirm: a launch page can charge a very high one in the first seconds after launch. Keep a little ETH for gas. The price can fall to zero, so only use money you can afford to lose.</p></div></div>';
       q.firstChild.onclick = () => q.classList.toggle("open"); qa.insertBefore(q, qa.firstChild);
     }
     const burned = t.burned && +t.burned.total > 0 ? t.burned : null;

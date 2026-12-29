@@ -80,7 +80,7 @@ textarea.in{height:90px;padding:10px 12px;resize:vertical}
 .it{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
 .it:last-child{border-bottom:0}
 .it .m{font-family:var(--mono);font-size:12px;color:var(--mute)}
-.it .rs{grid-column:2/4;font-size:13px;color:var(--body);line-height:1.5}
+.it .rs{grid-column:2/4;font-size:13px;color:var(--body);line-height:1.5;min-width:0;overflow-wrap:anywhere}
 .empty{color:var(--mute);font-size:14px;padding:16px 0}
 .vb{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor}
 .newkey{margin-top:12px;padding:14px;border:1px solid var(--accent);border-radius:10px;background:rgba(113,50,245,.07);font-size:13.5px}
@@ -91,3 +91,5 @@ textarea.in{height:90px;padding:10px 12px;resize:vertical}
 .perr:empty{display:none}
 .doc .toc nav a,.doc .toc a,.doc .toc a+a,.doc .toc h6+a{padding:6px 0 6px 14px}
 @media(min-width:901px){.prose{max-width:none}.prose p,.prose li{max-width:780px}}
+
+.grid2>*{min-width:0}.perr{overflow-wrap:anywhere}

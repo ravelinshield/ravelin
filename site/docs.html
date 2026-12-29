@@ -20,9 +20,9 @@
 <link rel="icon" href="img/logo-32.png" type="image/png" sizes="32x32" />
 <link rel="apple-touch-icon" href="img/logo-180.png" />
 <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="fonts.css?v=30" />
-<link rel="stylesheet" href="ravelin.css?v=30" />
-<link rel="stylesheet" href="page.css?v=30" />
+<link rel="stylesheet" href="fonts.css?v=34" />
+<link rel="stylesheet" href="ravelin.css?v=34" />
+<link rel="stylesheet" href="page.css?v=34" />
 </head>
 <body>
 <header class="nav stuck" id="nav">
@@ -42,10 +42,10 @@
   <a href="/#how">How it works</a><a href="/#scan">Approval scan</a><a href="docs.html">Docs</a><a href="learn.html">Guides</a><a href="https://x.com/useravelin" target="_blank" rel="noopener">X</a><a href="https://github.com/ravelinshield/ravelin" target="_blank" rel="noopener">GitHub</a>
   <a class="btn btn-dark btn-lg" href="/app">Open App</a>
 </div>
-<section class="ph"><div class="wrap"><span class="eyebrow">Docs</span><h1>Put a dry run in front of <span class="g">every send</span></h1><p>One key, three ways in. Your agent keeps its own key and signs as usual; Ravelin decides what reaches Ink.</p></div></section>
+<section class="ph"><div class="wrap"><span class="eyebrow">Docs</span><h1>Put a dry run in front of <span class="g">every send</span></h1><p>One key, three ways in. Your agent keeps its own key and signs as usual; Ravelin decides what reaches Robinhood Chain.</p></div></section>
 <div class="wrap doc"><aside class="toc"><h6>START</h6><a href="#quickstart">Quickstart</a><a href="#verdicts">Verdicts</a><h6>CONNECT</h6><a href="#mcp">MCP</a><a href="#rpc">RPC proxy</a><a href="#rest">REST API</a><h6>CONTROL</h6><a href="#rules">Rules</a><a href="#limits">Limits</a></aside><article class="prose">
 <section id="quickstart"><h2>Quickstart</h2>
-<p>Ravelin sits between your agent and Ink (chain id <code>57073</code>). Your agent keeps signing with its own key; Ravelin decides whether a signed send reaches the chain. Three steps:</p>
+<p>Ravelin sits between your agent and Robinhood Chain (chain id <code>4663</code>). Your agent keeps signing with its own key; Ravelin decides whether a signed send reaches the chain. Three steps:</p>
 <ol>
 <li><strong>Sign in</strong> at <a href="/app">/app</a> with the wallet that owns the agent. It is a free signature, not a transaction.</li>
 <li><strong>Create a key</strong> (<code>rvl_…</code>) and set your rules: per-send cap, daily cap, allowlist, holds.</li>
@@ -128,7 +128,7 @@
 
 const wallet = createWalletClient({
   account,
-  chain: ink, // id 57073
+  chain: robinhoodChain, // id 4663
   transport: http(&quot;https://ravelin.cloud/api/rpc/rvl_YOUR_KEY&quot;),
 });</code></pre>
 <pre><code class="python">from web3 import Web3
@@ -170,7 +170,7 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
   &quot;diff&quot;: [{ &quot;dir&quot;: &quot;out&quot;, &quot;symbol&quot;: &quot;ETH&quot;, &quot;amount&quot;: &quot;1.5&quot;, &quot;asset&quot;: &quot;0xeeee…eeee&quot; }],
   &quot;approvals&quot;: [],
   &quot;outWei&quot;: &quot;1500000000000000000&quot;,
-  &quot;simulated&quot;: { &quot;block&quot;: 65024475, &quot;status&quot;: &quot;success&quot;, &quot;gasUsed&quot;: 21000 }
+  &quot;simulated&quot;: { &quot;block&quot;: 149044212, &quot;status&quot;: &quot;success&quot;, &quot;gasUsed&quot;: 21000 }
 }</code></pre>
 <p>Use <code>value</code> (wei, as a string) instead of <code>value_eth</code> if you prefer.</p>
 <h3>POST /api/v1/submit</h3>
@@ -185,10 +185,10 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
 <tr><td>Per-send cap (ETH)</td><td><code>1</code></td></tr>
 <tr><td>Daily cap, rolling 24 h (ETH)</td><td><code>2.5</code></td></tr>
 <tr><td>Block unlimited approvals</td><td>on</td></tr>
-<tr><td>Hold contracts younger than (hours)</td><td><code>24</code></td></tr>
+<tr><td>Hold contracts younger than (hours)</td><td><code>24</code>, see the note on contract age</td></tr>
 <tr><td>Allowlist only</td><td>off</td></tr>
 <tr><td>Allowlist</td><td>empty: routers and contracts you trust, exempt from the unlimited-approval block</td></tr></table>
-<p><strong>How contract age is measured.</strong> Ravelin reads whether the address already had code at the start of your hold window, and if not, finds the exact block it was deployed in. If the chain cannot be read, the send is held.</p>
+<p><strong>Note on contract age.</strong> The public Robinhood Chain RPC keeps chain state for only about the last ten minutes, and it has no trace methods. On it, Ravelin can date a contract only when it was deployed inside that window: a contract deployed minutes ago is held, but one deployed a few hours ago reads as "older than the RPC can see" and is not held for its age. The other checks still apply to it. Point <code>RPC_URL</code> at an archive node and the full hold window works.</p>
 <p>Set a cap to <code>0</code> to turn it off.</p>
 </section>
 
@@ -207,14 +207,14 @@ tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)</code></pre>
 <footer>
   <div class="wrap">
     <div class="ft">
-      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Ink. Every trade rehearsed before you sign.</p></div>
+      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Robinhood Chain. Every trade rehearsed before you sign.</p></div>
       <div><h6>PRODUCT</h6><ul><li><a href="/app">Open app</a></li><li><a href="/#scan">Approval scan</a></li><li><a href="/#guard">Live guard</a></li><li><a href="/#roadmap">Roadmap</a></li></ul></div>
       <div><h6>DEVELOPERS</h6><ul><li><a href="docs.html">Docs</a></li><li><a href="docs.html#mcp">MCP quickstart</a></li><li><a href="docs.html#rpc">RPC proxy</a></li><li><a href="docs.html#rest">REST API</a></li></ul></div>
       <div><h6>RESOURCES</h6><ul><li><a href="https://github.com/ravelinshield/ravelin" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://x.com/useravelin" target="_blank" rel="noopener">X / Twitter</a></li><li><a href="learn.html">Guides</a></li><li><a href="security.html">Security</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul></div>
     </div>
-    <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Kraken or the Ink Foundation</span><span>Simulation lowers risk; it cannot remove it.</span></div>
+    <div class="fb"><span>© 2026 Ravelin · <a href="https://ravelin.cloud/">ravelin.cloud</a> · Not affiliated with Robinhood Markets, Inc.</span><span>Simulation lowers risk; it cannot remove it.</span></div>
   </div>
 </footer>
-<script src="page.js?v=30"></script>
+<script src="page.js?v=34"></script>
 </body>
 </html>

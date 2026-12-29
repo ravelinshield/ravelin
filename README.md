@@ -1,18 +1,18 @@
-<p align="center"><img src=".github/media/banner.jpg" alt="Ravelin: a transaction firewall for AI agents on Ink" width="100%"></p>
+<p align="center"><img src=".github/media/banner.jpg" alt="Ravelin: a transaction firewall for AI agents on Robinhood Chain" width="100%"></p>
 
 <p align="center">
   <a href="https://ravelin.cloud"><img src="https://img.shields.io/badge/site-ravelin.cloud-7132F5?style=flat-square" alt="site"></a>
   <a href="https://ravelin.cloud/docs.html"><img src="https://img.shields.io/badge/docs-read-9E70FF?style=flat-square" alt="docs"></a>
   <a href="https://x.com/useravelin"><img src="https://img.shields.io/badge/X-@useravelin-000000?style=flat-square&logo=x" alt="X"></a>
   <img src="https://img.shields.io/badge/status-beta-C9B3FF?style=flat-square" alt="beta">
-  <img src="https://img.shields.io/badge/chain-Ink%2057073-160F1F?style=flat-square" alt="Ink">
+  <img src="https://img.shields.io/badge/chain-Robinhood%20Chain%204663-160F1F?style=flat-square" alt="Robinhood Chain">
   <img src="https://img.shields.io/badge/dependencies-0-160F1F?style=flat-square" alt="zero dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-160F1F?style=flat-square" alt="MIT"></a>
 </p>
 
 <h1><img src=".github/media/logo.png" alt="" width="40" align="center">&nbsp;Ravelin</h1>
 
-A pre-sign firewall between an AI agent and Ink (chain 57073). Every send the agent makes is
+A pre-sign firewall between an AI agent and Robinhood Chain (chain 4663). Every send the agent makes is
 replayed on a fork of the live chain first, then **allowed**, **held for you**, or **blocked**, with the reason in plain words.
 
 - **Live:** https://ravelin.cloud · **App:** https://ravelin.cloud/app · **Docs:** https://ravelin.cloud/docs.html · **X:** https://x.com/useravelin
@@ -33,14 +33,16 @@ replayed on a fork of the live chain first, then **allowed**, **held for you**, 
 | Send over your per-send ETH cap | held for your tap |
 | Assets routed to a plain wallet through a contract call | held for your tap |
 | Assets leave and nothing comes back | held for your tap |
-| Target contract younger than your hold window (24 h default) | held for your tap |
+| Target contract younger than your hold window (24 h default)* | held for your tap |
 | Target or token recipient not on your allowlist (allowlist-only mode) | held for your tap |
 | Token transfer (ERC-20, ERC-721, ERC-1155) to a plain wallet not on your allowlist | held for your tap |
 | Approval covering your whole balance of that token | held for your tap |
-| Spender contract younger than your hold window | held for your tap |
+| Spender contract younger than your hold window* | held for your tap |
 | More approvals, assets or recipients in one send than it checks one by one | held for your tap |
 | Network fee that could pass 0.01 ETH | held for your tap |
 | Anything the engine could not verify (chain read failed) | held for your tap, never waved through |
+
+\* The public Robinhood Chain RPC keeps state for only about the last ten minutes and has no trace methods, so on it the age check catches contracts deployed in that window. Set `RPC_URL` to an archive node for the full hold window.
 
 Roadmap, not live yet: explorer and community scam flags, source verification, honeypot / sell-tax checks, caps in USD or tokens.
 
@@ -61,7 +63,7 @@ claude mcp add --transport http ravelin https://ravelin.cloud/api/mcp \
 ```js
 const wallet = createWalletClient({
   account,
-  chain: ink, // id 57073
+  chain: robinhoodChain, // id 4663
   transport: http("https://ravelin.cloud/api/rpc/rvl_YOUR_KEY"),
 });
 ```
@@ -99,13 +101,13 @@ Needs Node 22.13 or newer, no packages. Environment variables (all optional):
 | Var | Default | What |
 |---|---|---|
 | `PORT` / `HOST` | 5995 / 127.0.0.1 | listen address |
-| `RPC_URL` | https://rpc-gel.inkonchain.com | chain RPC; it must support `eth_simulateV1` and keep old state |
-| `RPC_BACKUP_URL` | https://ink.drpc.org | read-only stand-in when `RPC_URL` fails (`off` to disable; off when you set your own `RPC_URL`) |
-| `LOG_RPC_URLS` | three public Ink RPCs | `url\|largest block range`, comma separated; read by the approval indexer |
-| `RPC_CONC` / `RPC_RPS` | 8 / 25 | in-flight and per-second cap toward the RPC |
-| `BACKFILL_CONC` / `BACKFILL_REST_MS` | 2 / 500 | windows read at once, and the pause between rounds, while the index walks back to block 0 |
+| `RPC_URL` | https://rpc.mainnet.chain.robinhood.com | chain RPC; a paid RPC makes the scan much faster |
+| `RPC_BACKUP_URL` | https://robinhood-rpc.publicnode.com | read-only stand-in when `RPC_URL` fails or rate limits (`off` to disable; off when you set your own `RPC_URL`) |
+| `RPC_CONC` / `RPC_RPS` | 6 / 12 | in-flight and per-second cap toward the RPC |
+| `RECENT_BLOCKS` | 500000 | how far back the rolling approval index reaches |
+| `SCAN_TOKENS` / `SCAN_BUDGET_MS` | 20 / 25000 | busiest tokens given a full-history scan, and the time budget for it |
 | `NO_INDEX=1` | | skip the background indexer |
-| `DATA_DIR` | engine/data | where `approvals.db` and `firewall.json` (owners, key hashes, rules, log) live |
+| `DATA_DIR` | engine/data | where the approval index and `firewall.json` (owners, key hashes, rules, log) live |
 
 ## Layout
 
@@ -116,19 +118,17 @@ Needs Node 22.13 or newer, no packages. Environment variables (all optional):
 | `site/img/logo-*.png` | logo and favicons |
 | `site/docs.html`, `learn.html`, `security.html`, `terms.html`, `privacy.html`, `app.html` | sub-pages, generated by `pages/build.py` (Python 3.12+) |
 | `site/page.css`, `page.js`, `app.js` | sub-page styles, docs helpers, the app |
-| `engine/approvals.mjs` | the approval index (SQLite, built into Node) and its indexer |
-| `engine/server.mjs` | static server, `/rpc` read proxy, `/api/scan`, `/api/stats` (aggregate public counters, no addresses), `/api/health` |
+| `engine/server.mjs` | static server, `/rpc` read proxy, `/api/scan`, `/api/stats` (aggregate public counters, no addresses), `/api/health`, approval indexer |
 | `engine/firewall.mjs` | the firewall: checks, rules, keys, held sends, `/api/v1/*`, `/api/rpc/<key>`, `/api/mcp`, `/api/auth/*`, `/api/app/*` |
 | `engine/crypto.mjs` | keccak256, secp256k1 recovery, RLP and signed-transaction decoding, no dependencies |
-| `engine/data/approvals.db` | the approval index (generated; the first run takes a few hours to reach block 0) |
+| `engine/data/approvals.json` | approval index cache (generated) |
 
 ## Approval scan, and why it works this way
 
-Public Ink RPCs cap `eth_getLogs` at 1,000 to 18,000 blocks a call, and the chain has tens of millions of blocks, so a wallet's
-history cannot be read on demand. The engine walks the whole chain once, newest block first, and keeps one row per
-(owner, token, spender) in SQLite; after that it only follows the head. A scan looks the owner up, reads the few newest blocks
-directly, and asks the chain which of those approvals are still open. The answer has `fullHistory: true` only when the index
-reaches block 0 and every read succeeded. Not covered: approvals of a single NFT, and allowances kept inside Permit2.
+The public RPC caps `eth_getLogs`: topic-only queries 30k blocks / 10k logs, an address list 100k blocks,
+a single address with one value per topic 10M blocks. So the engine keeps a rolling index of every Approval
+log in the recent window (which also ranks tokens by activity), and on a scan reads the owner's full history
+on the busiest tokens, one token at a time, within a time budget. Live allowances are then checked with `eth_call`. Not covered: approvals of a single NFT, and allowances kept inside Permit2.
 
 ## How a check works
 

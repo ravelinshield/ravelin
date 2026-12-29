@@ -3,7 +3,7 @@
 import os, re, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
-V = "30"
+V = "34"
 O = "https://ravelin.cloud"
 GH = "https://github.com/ravelinshield/ravelin"
 XURL = "https://x.com/useravelin"
@@ -64,12 +64,12 @@ def page(slug, title, desc, body, active="", extra_head="", scripts=("page.js",)
 <footer>
   <div class="wrap">
     <div class="ft">
-      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Ink. Every trade rehearsed before you sign.</p></div>
+      <div><a class="brand" href="/"><img src="img/logo-256.png" alt="" />ravelin</a><p>A pre-sign guard between your AI agent and Robinhood Chain. Every trade rehearsed before you sign.</p></div>
       <div><h6>PRODUCT</h6><ul><li><a href="/app">Open app</a></li><li><a href="/#scan">Approval scan</a></li><li><a href="/#guard">Live guard</a></li><li><a href="/#roadmap">Roadmap</a></li></ul></div>
       <div><h6>DEVELOPERS</h6><ul><li><a href="docs.html">Docs</a></li><li><a href="docs.html#mcp">MCP quickstart</a></li><li><a href="docs.html#rpc">RPC proxy</a></li><li><a href="docs.html#rest">REST API</a></li></ul></div>
       <div><h6>RESOURCES</h6><ul><li><a href="{GH}" target="_blank" rel="noopener">GitHub</a></li><li><a href="{XURL}" target="_blank" rel="noopener">X / Twitter</a></li><li><a href="learn.html">Guides</a></li><li><a href="security.html">Security</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul></div>
     </div>
-    <div class="fb"><span>© 2026 Ravelin · <a href="{O}/">ravelin.cloud</a> · Not affiliated with Kraken or the Ink Foundation</span><span>Simulation lowers risk; it cannot remove it.</span></div>
+    <div class="fb"><span>© 2026 Ravelin · <a href="{O}/">ravelin.cloud</a> · Not affiliated with Robinhood Markets, Inc.</span><span>Simulation lowers risk; it cannot remove it.</span></div>
   </div>
 </footer>
 {sc}
@@ -89,7 +89,7 @@ def doc_page(slug, title, desc, eyebrow, h1, lead, toc, sections, active=""):
 # ---------------- docs ----------------
 DOCS = f'''
 <section id="quickstart"><h2>Quickstart</h2>
-<p>Ravelin sits between your agent and Ink (chain id <code>57073</code>). Your agent keeps signing with its own key; Ravelin decides whether a signed send reaches the chain. Three steps:</p>
+<p>Ravelin sits between your agent and Robinhood Chain (chain id <code>4663</code>). Your agent keeps signing with its own key; Ravelin decides whether a signed send reaches the chain. Three steps:</p>
 <ol>
 <li><strong>Sign in</strong> at <a href="/app">/app</a> with the wallet that owns the agent. It is a free signature, not a transaction.</li>
 <li><strong>Create a key</strong> (<code>rvl_…</code>) and set your rules: per-send cap, daily cap, allowlist, holds.</li>
@@ -152,7 +152,7 @@ DOCS = f'''
 
 <section id="rpc"><h2>RPC proxy</h2>
 <p>Swap your RPC URL for <code>{O}/api/rpc/rvl_YOUR_KEY</code>. Reads (<code>eth_call</code>, <code>eth_getBalance</code>, <code>eth_estimateGas</code>, receipts and so on) pass straight through; <code>eth_getLogs</code> passes for ranges up to 10,000 blocks (or one <code>blockHash</code>). Every <code>eth_sendRawTransaction</code> is decoded, the signer is recovered, and the send is checked before anything is broadcast.</p>
-{code("ts", f'import {{ createWalletClient, http }} from "viem";\n\nconst wallet = createWalletClient({{\n  account,\n  chain: ink, // id 57073\n  transport: http("{O}/api/rpc/rvl_YOUR_KEY"),\n}});')}
+{code("ts", f'import {{ createWalletClient, http }} from "viem";\n\nconst wallet = createWalletClient({{\n  account,\n  chain: robinhoodChain, // id 4663\n  transport: http("{O}/api/rpc/rvl_YOUR_KEY"),\n}});')}
 {code("python", f'from web3 import Web3\n\nw3 = Web3(Web3.HTTPProvider("{O}/api/rpc/rvl_YOUR_KEY"))\ntx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)')}
 <h3>When a send is held or blocked</h3>
 <p>You get JSON-RPC error <code>-32003</code> with the verdict and reasons in <code>data</code>:</p>
@@ -166,7 +166,7 @@ DOCS = f'''
 <h3>POST /api/v1/check</h3>
 <p>Check an unsigned transaction. Nothing is broadcast.</p>
 {code("shell", f'curl -X POST {O}/api/v1/check \\\n  -H "Authorization: Bearer rvl_YOUR_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{{"from":"0xYourAgent","to":"0xRouter","value_eth":"0.01","data":"0x…"}}\'')}
-{code("json", '{\n  "id": "Qy3T7c",\n  "verdict": "review",\n  "risk": 25,\n  "reasons": [{ "level": "review", "text": "1.5 ETH is over your 1 ETH per-send cap." }],\n  "diff": [{ "dir": "out", "symbol": "ETH", "amount": "1.5", "asset": "0xeeee…eeee" }],\n  "approvals": [],\n  "outWei": "1500000000000000000",\n  "simulated": { "block": 65024475, "status": "success", "gasUsed": 21000 }\n}')}
+{code("json", '{\n  "id": "Qy3T7c",\n  "verdict": "review",\n  "risk": 25,\n  "reasons": [{ "level": "review", "text": "1.5 ETH is over your 1 ETH per-send cap." }],\n  "diff": [{ "dir": "out", "symbol": "ETH", "amount": "1.5", "asset": "0xeeee…eeee" }],\n  "approvals": [],\n  "outWei": "1500000000000000000",\n  "simulated": { "block": 149044212, "status": "success", "gasUsed": 21000 }\n}')}
 <p>Use <code>value</code> (wei, as a string) instead of <code>value_eth</code> if you prefer.</p>
 <h3>POST /api/v1/submit</h3>
 <p>Body <code>{{"raw":"0x…"}}</code>, the signed transaction. The response has <code>status</code>: <code>sent</code> (with <code>hash</code>), <code>held</code>, <code>blocked</code>, <code>failed</code> or <code>invalid</code>, plus the full <code>check</code>.</p>
@@ -180,10 +180,10 @@ DOCS = f'''
 <tr><td>Per-send cap (ETH)</td><td><code>1</code></td></tr>
 <tr><td>Daily cap, rolling 24 h (ETH)</td><td><code>2.5</code></td></tr>
 <tr><td>Block unlimited approvals</td><td>on</td></tr>
-<tr><td>Hold contracts younger than (hours)</td><td><code>24</code></td></tr>
+<tr><td>Hold contracts younger than (hours)</td><td><code>24</code>, see the note on contract age</td></tr>
 <tr><td>Allowlist only</td><td>off</td></tr>
 <tr><td>Allowlist</td><td>empty: routers and contracts you trust, exempt from the unlimited-approval block</td></tr></table>
-<p><strong>How contract age is measured.</strong> Ravelin reads whether the address already had code at the start of your hold window, and if not, finds the exact block it was deployed in. If the chain cannot be read, the send is held.</p>
+<p><strong>Note on contract age.</strong> The public Robinhood Chain RPC keeps chain state for only about the last ten minutes, and it has no trace methods. On it, Ravelin can date a contract only when it was deployed inside that window: a contract deployed minutes ago is held, but one deployed a few hours ago reads as "older than the RPC can see" and is not held for its age. The other checks still apply to it. Point <code>RPC_URL</code> at an archive node and the full hold window works.</p>
 <p>Set a cap to <code>0</code> to turn it off.</p>
 </section>
 
@@ -285,7 +285,7 @@ SEC_TOC = ["#SECURITY", "model|Trust model", "data|Keys and data", "infra|Infras
 
 TERMS = f'''
 <section id="service"><h2>The service</h2>
-<p>Ravelin ("we") runs a transaction-checking service for Ink at ravelin.cloud: a website, an approval scan, and a firewall that simulates transactions and forwards, holds or refuses them according to rules you set. By using it you agree to these terms.</p>
+<p>Ravelin ("we") runs a transaction-checking service for Robinhood Chain at ravelin.cloud: a website, an approval scan, and a firewall that simulates transactions and forwards, holds or refuses them according to rules you set. By using it you agree to these terms.</p>
 </section>
 <section id="nofin"><h2>No custody, no advice</h2>
 <p>We never hold your keys or your funds and cannot move them. Nothing on this site is financial, investment or legal advice. $RAVELIN is a community token with no promise of value, return or utility beyond what is described on the site.</p>
@@ -380,7 +380,7 @@ APP = '''<main class="wrap app" id="app">
 def write(name, s):
     with open(os.path.join(SITE, name), "w", encoding="utf-8", newline="\n") as f: f.write(s)
 
-write("docs.html", doc_page("docs.html", "Docs · Ravelin", "Connect an AI agent to Ravelin with MCP, an RPC URL or REST. Verdicts, rules, error codes.", "Docs", "Put a dry run in front of <span class=\"g\">every send</span>", "One key, three ways in. Your agent keeps its own key and signs as usual; Ravelin decides what reaches Ink.", DOCS_TOC, DOCS, "docs"))
+write("docs.html", doc_page("docs.html", "Docs · Ravelin", "Connect an AI agent to Ravelin with MCP, an RPC URL or REST. Verdicts, rules, error codes.", "Docs", "Put a dry run in front of <span class=\"g\">every send</span>", "One key, three ways in. Your agent keeps its own key and signs as usual; Ravelin decides what reaches Robinhood Chain.", DOCS_TOC, DOCS, "docs"))
 write("learn.html", doc_page("learn.html", "Guides · Ravelin", "Agent wallets, token approvals, how drainers work, and how to revoke an approval.", "Guides", "Know what you <span class=\"g\">are signing</span>", "Short guides on the risks behind AI trading agents and onchain approvals, and how to close them.", LEARN_TOC, LEARN, "learn"))
 write("security.html", doc_page("security.html", "Security · Ravelin", "Ravelin's trust model: no keys, no custody, no signing. How keys and data are stored, and how to report a vulnerability.", "Security", "A guard that <span class=\"g\">can't touch your funds</span>", "Ravelin only decides whether a send your agent already signed reaches the chain. Here is exactly what it holds and what it can't do.", SEC_TOC, SECURITY))
 write("terms.html", doc_page("terms.html", "Terms · Ravelin", "Terms of use for Ravelin.", "Legal", "Terms of use", "Plain terms for a beta service. Please read the risk section.", TERMS_TOC, TERMS))
